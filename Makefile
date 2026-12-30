@@ -1,13 +1,14 @@
-# The goscape charts. Nothing here needs a cluster: the chart is only rendered.
+# The goscape charts. `make` needs no cluster: the chart is only rendered.
 #
 #   make            lint the chart and render it every way we promise
 #   make test-images  every published server accepts the config the chart writes
+#   make test-install install it in a cluster made for the purpose, and deleted again
 
 SHELL := /usr/bin/env bash -o pipefail
 CHART := charts/goscape
 
 .DEFAULT_GOAL := all
-.PHONY: all help lint test test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-stopping test-images check-version check-workflows
+.PHONY: all help lint test test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-stopping test-images test-install check-version check-workflows
 
 all: lint test check-workflows
 
@@ -416,6 +417,9 @@ IMAGES ?= $(foreach rev,225 244 245.2 254 274 289 291,ghcr.io/goscape/goscape:re
 test-images: ## every published server accepts the config the chart writes
 	@OCI=$(OCI) tests/images.sh $(IMAGES)
 
+test-install: ## install the chart in a cluster made for it (kind, kubectl)
+	@tests/install.sh
+
 # A chart is published when its version is new, so a change without a new version
 # would reach nobody, and nobody would be told.
 check-version: ## fail if the chart differs from the release of its own version
@@ -429,7 +433,7 @@ check-version: ## fail if the chart differs from the release of its own version
 # cannot be moved.
 check-workflows: ## fail if a workflow runs an action not pinned by full commit hash
 	@unpinned=$$(grep -rnE '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]' .github \
-		| grep -vE 'uses:[[:space:]]+[^@[:space:]]+@[0-9a-f]{40} # v[0-9]' || true); \
+		| grep -vE 'uses:[[:space:]]+([^@[:space:]]+@[0-9a-f]{40} # v[0-9]|\./)' || true); \
 	if [ -n "$$unpinned" ]; then \
 		echo "Not pinned by a full commit hash (write owner/repo@<40 hex digits> # vX.Y.Z):"; \
 		echo "$$unpinned"; exit 1; \
