@@ -1,0 +1,71 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "One pull request a month, with everything but major versions in it. The chart's own version has to be raised with it, or the check fails: a chart that differs from its release needs a new one. Nothing is merged by itself.",
+  "extends": [
+    "config:recommended",
+    "group:allNonMajor",
+    "schedule:monthly",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(build)",
+    ":semanticCommitScopeDisabled"
+  ],
+  "minimumReleaseAge": "7 days",
+  "osvVulnerabilityAlerts": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The server that the chart installs, of the newest revision",
+      "managerFilePatterns": [
+        "/^charts/goscape/Chart\\.yaml$/"
+      ],
+      "matchStrings": [
+        "appVersion: \\\"?(?<currentValue>rev291-v[0-9.]+)"
+      ],
+      "depNameTemplate": "ghcr.io/goscape/goscape",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^rev291-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The release of the browser client, the same for every revision",
+      "managerFilePatterns": [
+        "/^charts/goscape/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "\\n    version: (?<currentValue>v[0-9.]+)\\n"
+      ],
+      "depNameTemplate": "ghcr.io/goscape/goscape-client-web",
+      "datasourceTemplate": "docker",
+      "extractVersionTemplate": "^rev291-(?<version>v.+)$",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "The image that `helm test` runs",
+      "managerFilePatterns": [
+        "/^charts/goscape/templates/tests/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image: (?<depName>busybox):(?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A major version is asked for on the dependency dashboard first",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "No waiting for our own releases",
+      "matchPackageNames": [
+        "ghcr.io/goscape/**"
+      ],
+      "minimumReleaseAge": null
+    }
+  ],
+  "ignorePaths": []
+}
