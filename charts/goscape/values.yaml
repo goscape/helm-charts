@@ -121,7 +121,9 @@ goscape:
     # -- player data API HTTP container port
     playerdataHTTP: 8087
   node:
-    # -- World id (World / SingleBinary modes)
+    # -- Number of the world, as players see it: 1 is World 1 (World /
+    # SingleBinary modes). The game itself counts from 10, so this sets node_id
+    # to 10, and logs and events have that
     id: 1
     # -- Whether members content is available
     members: true
@@ -288,7 +290,8 @@ goscape:
     publicUrl: ""
     # -- Name of the site
     title: goscape
-    # -- Where "Play now" leads. Empty leaves the link out.
+    # -- Where "Play now" leads. Empty is the browser client of this release
+    # (client.publicUrl), and without one there is no link.
     playUrl: ""
     # -- The news, file name to Markdown text. A name is a date and an address
     # (2026-12-27-new-world.md); the text starts with the title ("# A new
@@ -478,6 +481,56 @@ world:
   extraEnv: []
   extraArgs: []
 
+# The game's client for the browser (SingleBinary / World): a page that people play
+# on, from a small pod of its own. It is for the world of this release, so each
+# World release has one, on a host name of its own.
+client:
+  # -- Run it
+  enabled: false
+  # -- Address people play under: a scheme and a host. The website's "Play now"
+  # leads here, and gateway.routes.client takes the host name from it
+  publicUrl: ""
+  image:
+    # -- Image registry. Leave empty to omit the registry prefix.
+    registry: ghcr.io
+    # -- Image repository
+    repository: goscape/goscape-client-web
+    # -- Release of the client. The tag is made of the server's revision and this,
+    # such as rev291-v1.1.0
+    version: v1.1.0
+    # -- Image tag, instead of that. It has to be of the server's revision.
+    tag: ""
+    # -- Image digest (sha256:...). When set, the image is pinned by digest and the
+    # rest is ignored.
+    digest: ""
+    # -- Image pull policy
+    pullPolicy: IfNotPresent
+    # -- Image pull secrets
+    pullSecrets: []
+  replicas: 1
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+
 # Persistent storage (Management + SingleBinary)
 persistence:
   enabled: true
@@ -523,13 +576,22 @@ gateway:
   # One route for each site and API. Each has:
   #   enabled      whether to publish it
   #   hostnames    the host names people reach it under. Empty is the one in its
-  #                address: publicUrl of goscape.account, .website and .developer,
+  #                address: publicUrl of client, goscape.account, .website and .developer,
   #                goscape.developer.apis.<name>.url of the APIs
   #   parentRefs   other Gateways than the ones above
   #   filters      an HTTPRoute's filters, such as a gateway's own middleware
   #   annotations
   routes:
-    # The client's page and files, and playing in a browser (SingleBinary / World)
+    # The browser client, and the game for it (client.enabled). On the host name of
+    # client.publicUrl
+    client:
+      enabled: false
+      hostnames: []
+      parentRefs: []
+      filters: []
+      annotations: {}
+    # The game's files, and the game by WebSocket, for a client that is not this
+    # release's (SingleBinary / World)
     ondemand:
       enabled: false
       hostnames: []

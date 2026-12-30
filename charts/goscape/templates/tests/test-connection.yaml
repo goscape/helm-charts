@@ -13,9 +13,22 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   restartPolicy: Never
+  automountServiceAccountToken: false
+  # What a namespace of the Pod Security level "restricted" asks for.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: test
       image: busybox:1.36
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
       command:
         - sh
         - -c
@@ -28,5 +41,10 @@ spec:
           {{- else }}
           echo "checking world TCP"; nc -z -w5 "$host" {{ .Values.goscape.ports.worldTCP }}
           echo "checking ondemand HTTP"; wget -q -T 5 -O /dev/null "http://$host:{{ .Values.goscape.ports.ondemandHTTP }}/"
+          {{- end }}
+          {{- if .Values.client.enabled }}
+          client="http://{{ include "goscape.clientName" . }}:8080"
+          echo "checking the browser client"; wget -q -T 5 -O - "$client/" | grep -q main.wasm
+          echo "checking its way to the server"; wget -q -T 5 -O /dev/null "$client/healthz"
           {{- end }}
           echo OK

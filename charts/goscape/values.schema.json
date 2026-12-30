@@ -41,6 +41,16 @@
         "terminationGracePeriodSeconds": {
           "type": "integer",
           "minimum": 1
+        },
+        "node": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 246
+            }
+          }
         }
       }
     },
@@ -65,6 +75,9 @@
         "routes": {
           "type": "object",
           "properties": {
+            "client": {
+              "$ref": "#/definitions/route"
+            },
             "ondemand": {
               "$ref": "#/definitions/route"
             },
@@ -118,6 +131,81 @@
           ]
         },
         "annotations": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "client": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "publicUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^/?#]+/?)?$"
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "registry": {
+              "type": "string"
+            },
+            "repository": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^v[0-9]"
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[0-9a-f]{64})?$"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": [
+                "Always",
+                "IfNotPresent",
+                "Never"
+              ]
+            },
+            "pullSecrets": {
+              "type": "array"
+            }
+          },
+          "additionalProperties": false
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resources": {
+          "type": "object"
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
+          "type": "object"
+        },
+        "nodeSelector": {
+          "type": "object"
+        },
+        "tolerations": {
+          "type": "array"
+        },
+        "affinity": {
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "type": "object"
+        },
+        "containerSecurityContext": {
           "type": "object"
         }
       },

@@ -45,7 +45,7 @@ config world -f $chart/world-values.yaml "${world[@]}"
 config world-secrets -f $chart/world-values.yaml "${world[@]}" \
 	--set goscape.internalGrpc.existingSecret=s --set goscape.loginRsaKey.existingSecret=s
 config everything -f tests/everything-values.yaml
-config everything-postgres -f tests/everything-values.yaml --set deploymentMode=Management \
+config everything-postgres -f tests/everything-values.yaml --set deploymentMode=Management --set client.enabled=false \
 	--set goscape.loginRsaKey.existingSecret= \
 	--set goscape.database.backend=postgres --set goscape.database.postgres.host=db \
 	--set goscape.database.postgres.existingSecret=s

@@ -6,6 +6,7 @@
        long is for modules with answers that take their time: a stream that
        does not end, a large file over a slow line. */}}
 {{- $modules := dict
+  "client" (dict "runs" (and $world .Values.client.enabled) "port" 8080 "url" .Values.client.publicUrl "long" true)
   "ondemand" (dict "runs" $world "port" $g.ports.ondemandHTTP "long" true)
   "account" (dict "runs" $g.account.enabled "port" $g.ports.accountHTTP "url" $g.account.publicUrl)
   "website" (dict "runs" $g.website.enabled "port" $g.ports.websiteHTTP "url" $g.website.publicUrl)
@@ -52,8 +53,26 @@ spec:
   hostnames:
     {{- toYaml $hostnames | nindent 4 }}
   rules:
-    - backendRefs:
+    {{- if eq $name "client" }}
+    # The game itself goes straight to the server: it sees the player's address
+    # as the gateway tells it, and the client's pod can restart without ending
+    # anybody's game. Browsers write the word in small letters.
+    - matches:
+        - headers:
+            - name: Upgrade
+              value: websocket
+      backendRefs:
         - name: {{ include "goscape.fullname" $ }}
+          port: {{ $g.ports.ondemandHTTP }}
+      {{- with $route.filters }}
+      filters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      timeouts:
+        request: 0s
+    {{- end }}
+    - backendRefs:
+        - name: {{ if eq $name "client" }}{{ include "goscape.clientName" $ }}{{ else }}{{ include "goscape.fullname" $ }}{{ end }}
           port: {{ $m.port }}
       {{- with $route.filters }}
       filters:

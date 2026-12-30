@@ -62,6 +62,64 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
+{{/* What the game calls a world: World 1 is node 10. */}}
+{{- define "goscape.nodeId" -}}
+{{- add .Values.goscape.node.id 9 -}}
+{{- end -}}
+
+{{/* The browser client goes by names and labels of its own, so that the server's
+Service and NetworkPolicy do not take its pods for the server's. */}}
+{{- define "goscape.clientName" -}}
+{{- printf "%s-client" (include "goscape.fullname" . | trunc 56 | trimSuffix "-") -}}
+{{- end -}}
+
+{{- define "goscape.clientSelectorLabels" -}}
+app.kubernetes.io/name: {{ printf "%s-client" (include "goscape.name" . | trunc 56 | trimSuffix "-") }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "goscape.clientLabels" -}}
+helm.sh/chart: {{ include "goscape.chart" . }}
+{{ include "goscape.clientSelectorLabels" . }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/component: client
+{{- with .Values.commonLabels }}
+{{ toYaml . }}
+{{- end }}
+{{- end -}}
+
+{{/* The client's image: of the server's revision, or no login is possible */}}
+{{- define "goscape.clientImage" -}}
+{{- $i := .Values.client.image -}}
+{{- $repo := $i.repository -}}
+{{- if $i.registry -}}{{- $repo = printf "%s/%s" $i.registry $repo -}}{{- end -}}
+{{- if $i.digest -}}
+{{- printf "%s@%s" $repo $i.digest -}}
+{{- else if $i.tag -}}
+{{- printf "%s:%s" $repo $i.tag -}}
+{{- else -}}
+{{- $server := .Values.image.tag -}}
+{{- if and (not $server) (not .Values.image.digest) -}}{{- $server = .Chart.AppVersion -}}{{- end -}}
+{{- $rev := regexFind "^rev[0-9]+([.][0-9]+)?" $server -}}
+{{- if not $rev -}}
+{{- fail "client.image.tag is required: the server's image does not say which revision of the game it is, and the client has to be of the same one" -}}
+{{- end -}}
+{{- printf "%s:%s-%s" $repo $rev $i.version -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Where people play in their browser. The page takes itself for one of World 1
+with members content, unless its address says otherwise. */}}
+{{- define "goscape.clientUrl" -}}
+{{- $n := .Values.goscape.node -}}
+{{- $url := trimSuffix "/" .Values.client.publicUrl -}}
+{{- if or (ne (int $n.id) 1) (not $n.members) -}}
+{{- printf "%s/?argv=%s" $url (printf "-node-id %s -world-type %s" (include "goscape.nodeId" .) (ternary "members" "free" $n.members) | urlquery) -}}
+{{- else -}}
+{{- $url -}}
+{{- end -}}
+{{- end -}}
+
 {{/* goscape.baseConfig — the generated config.yaml before extraConfig merge */}}
 {{- define "goscape.baseConfig" -}}
 {{- $mode := .Values.deploymentMode -}}
@@ -137,7 +195,7 @@ ondemand:
   # not cross-import — and /rs2.cgi advertises it to the Java applet, which
   # then connects on node_port. Mirror both from one set of values so the
   # applet is never handed a world id or port the world does not answer on.
-  node_id: {{ $g.node.id }}
+  node_id: {{ include "goscape.nodeId" . }}
   node_members: {{ $g.node.members }}
   node_port: {{ $g.ports.worldTCP }}
   node_debug: {{ $g.node.debug }}
@@ -303,7 +361,11 @@ website:
   http_listen_port: {{ $g.ports.websiteHTTP }}
   public_url: {{ required "goscape.website.publicUrl is required when goscape.website.enabled" $web.publicUrl | quote }}
   title: {{ $web.title | quote }}
+  {{- if and (not $web.playUrl) .Values.client.enabled .Values.client.publicUrl }}
+  play_url: {{ include "goscape.clientUrl" . | quote }}
+  {{- else }}
   play_url: {{ $web.playUrl | quote }}
+  {{- end }}
   profile: {{ $g.node.profile | quote }}
   news_dir: /etc/goscape-news
   {{- if $acct.enabled }}
@@ -355,7 +417,7 @@ world:
   tcp_listen_network: tcp
   tcp_listen_address: 0.0.0.0
   tcp_listen_port: {{ $g.ports.worldTCP }}
-  node_id: {{ $g.node.id }}
+  node_id: {{ include "goscape.nodeId" . }}
   node_members: {{ $g.node.members }}
   node_profile: {{ $g.node.profile | quote }}
   node_debug: {{ $g.node.debug }}

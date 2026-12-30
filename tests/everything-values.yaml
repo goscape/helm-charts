@@ -3,6 +3,11 @@ gateway:
   trustedProxies: ["10.42.0.0/16"]
 admin:
   pprof: true
+client:
+  enabled: true
+  publicUrl: https://play.example.test
+  image:
+    repository: example/client-with-our-key # the published one does not know the key below
 goscape:
   shutdownDelay: 5s
   internalGrpc:

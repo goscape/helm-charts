@@ -23,7 +23,8 @@ Every revision of the game is a server of its own, and `image.tag` picks it:
 | `rev274` | the newest release of revision 274, as of when the node pulls it |
 
 There are `rev225`, `rev244`, `rev245.2`, `rev254`, `rev274`, `rev289` and `rev291`, for
-amd64 and arm64. The client has to be of the same revision.
+amd64 and arm64. The client has to be of the same revision: the one
+[for the browser](#browser-client) is picked to match.
 
 The images have the game's files in them, at `/usr/share/goscape/pack`. For a server
 with content of your own, build one from a checkout of the revision's branch: put the
@@ -40,6 +41,9 @@ content at `data/src`, run `make goscape-image PACK_FLAGS=--verify=false`, and n
 
 The `account` module (player portal + AccountService gRPC) rides on the two
 stateful modes and is off by default — see [Account portal](#account-portal).
+
+A release with a world can have the game's [client for the browser](#browser-client)
+beside it, in a Deployment of its own.
 
 ## Install
 
@@ -64,6 +68,9 @@ helm install goscape-world-2 goscape/goscape --set deploymentMode=World \
   --set goscape.loginServerAddress=goscape-mgmt:2004 \
   --set goscape.friendsServerAddress=goscape-mgmt:2005
 ```
+
+`goscape.node.id` is the number of the world as players see it. (The game itself counts
+from 10, so logs and events call World 1 node 10.)
 
 The Management release's NOTES prints the exact `loginServerAddress` /
 `friendsServerAddress` to use.
@@ -93,7 +100,7 @@ helm upgrade --install <release> goscape/goscape \
   --set goscape.loginRsaKey.existingSecret=goscape-login-rsa
 ```
 
-The Secret is mounted read-only at `/etc/goscape-login-rsa` and wired into `world.rsa_private_key_path`. The matching public key must be baked into the Java client (`Client.java` `LOGIN_RSAN` / `LOGIN_RSAE`), or every login fails. Leave `existingSecret` empty to keep the built-in key.
+The Secret is mounted read-only at `/etc/goscape-login-rsa` and wired into `world.rsa_private_key_path`. The matching public key must be baked into the Java client (`Client.java` `LOGIN_RSAN` / `LOGIN_RSAE`), or every login fails. That goes for the [browser client](#browser-client) too: the published image knows the built-in key alone, so with a key of your own build one and name it in `client.image`. Leave `existingSecret` empty to keep the built-in key.
 
 ### Shared secret between the services
 
@@ -112,6 +119,42 @@ Roll it out in one step. A release that has the token refuses callers that do no
 The token is sent in clear text inside the cluster. It stops a pod that can merely reach the ports; use `networkPolicy.enabled` (or a mesh) as well.
 
 > **NetworkPolicy is same-namespace.** When `networkPolicy.enabled=true` in Management mode, only goscape pods carrying `app.kubernetes.io/name: goscape` in the **same namespace** may reach the login/friends gRPC ports. Install World releases in the same namespace as the Management release (or adjust the policy). The ports of the sites and APIs are open to the whole cluster, for the gateway.
+
+### Browser client
+
+`client.enabled=true` adds the game's client for the browser to a `SingleBinary` or
+`World` release, so that people play without installing anything:
+
+```yaml
+client:
+  enabled: true
+  publicUrl: https://play.example.com
+goscape:
+  website:
+    enabled: true
+    publicUrl: https://www.example.com   # its "Play now" leads to the client
+```
+
+To try it without a gateway, forward a port and open <http://localhost:8088>:
+
+```bash
+kubectl port-forward service/goscape-client 8088:8080
+```
+
+It is [goscape-client](https://github.com/goscape/goscape-client), of the server's
+revision and the release `client.image.version`. When `image` names a server of your own
+whose tag does not begin with the revision (`rev291…`), or a digest, say which client
+goes with it in `client.image.tag`.
+
+The page plays in the world of its own release: with several worlds, give each `World`
+release its client and a host name. It takes itself for World 1 with members content.
+For any other world the link has to say so, which is what "Play now" does, and the
+notes of the release print it.
+
+`gateway.routes.client` [publishes it](#publishing-it). Over that route the browser gets
+the page and the game's files from the client's pod, and plays with the server itself, so
+that goscape sees the players' own addresses and nobody's game ends when the client's pod
+is replaced.
 
 ### Publishing it
 
@@ -156,9 +199,8 @@ gateway:
       sectionName: https
   trustedProxies: ["10.42.0.0/16"]    # the network of the gateway's pods
   routes:
-    ondemand:
-      enabled: true
-      hostnames: [play.example.com]
+    client:
+      enabled: true                   # on the host name of client.publicUrl
     account:
       enabled: true                   # on the host name of goscape.account.publicUrl
     website:
@@ -169,7 +211,8 @@ gateway:
 
 | Route | What it publishes | Its host name, unless `hostnames` says otherwise |
 |---|---|---|
-| `ondemand` | The client's page and files, and playing in a browser | none: `hostnames` is required |
+| `client` | The [browser client](#browser-client), and the game for it | that of `client.publicUrl` |
+| `ondemand` | The game's files, and the game by WebSocket, for a client you run elsewhere | none: `hostnames` is required |
 | `account`, `website`, `developer` | The account portal, the game's website, the developer portal | that of `goscape.<name>.publicUrl` |
 | `hiscore`, `feed`, `playerdata` | The APIs | that of `goscape.developer.apis.<name>.url` (`hiscores` for `hiscore`) |
 
@@ -523,6 +566,10 @@ rate limits and `::reboot`, and a player whose script fails is logged out.
   rely on `fsGroup` to be able to write to the volume. On NFS, and on any driver
   whose CSIDriver object sets `fsGroupPolicy: None`, the kubelet does not apply it:
   `chown -R 65532:65532` the volume first, or the world cannot write its saves.
+- **Keep SQLite off network storage.** SQLite does not support its write-ahead log,
+  which goscape uses, on a network filesystem, and an NFS volume is one. Where that
+  is all your cluster has, use PostgreSQL (`goscape.database.backend: postgres`); the
+  saves themselves are plain files and may stay on it.
 - **Leave `world.content_watch` off.** It writes a stamp file into `cache_path`,
   which the container's read-only root filesystem does not allow, unless you mount
   that path writable.
@@ -535,4 +582,4 @@ Run the in-cluster connectivity test against a deployed release (requires a live
 helm test <release>
 ```
 
-For a cluster-free render/lint smoke check of all three example values files, use `make helm-test` and `make helm-lint` from the repo root. `make helm-test` also runs `helm-test-account`, `helm-test-website`, `helm-test-developer`, `helm-test-routes` and one target for each API, which render the variants with them and assert that each of their guard rails fires.
+For a cluster-free render/lint smoke check of all three example values files, use `make test` and `make lint` from the repo root. `make test` also runs `test-account`, `test-website`, `test-developer`, `test-client`, `test-routes` and one target for each API, which render the variants with them and assert that each of their guard rails fires.

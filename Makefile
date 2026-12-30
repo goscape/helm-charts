@@ -8,7 +8,7 @@ SHELL := /usr/bin/env bash -o pipefail
 CHART := charts/goscape
 
 .DEFAULT_GOAL := all
-.PHONY: all help lint test test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-stopping test-images test-install check-version check-workflows
+.PHONY: all help lint test test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-stopping test-images test-install check-version check-workflows
 
 all: lint test check-workflows
 
@@ -40,6 +40,7 @@ test: ## render the chart for each example values file (cluster-free smoke)
 	$(MAKE) test-website
 	$(MAKE) test-developer
 	$(MAKE) test-routes
+	$(MAKE) test-client
 	$(MAKE) test-feed
 	$(MAKE) test-playerdata
 	$(MAKE) test-stopping
@@ -397,6 +398,55 @@ test-playerdata: ## render the player data API variants, including the guard rai
 	echo "  guard: developer portal"; \
 	if $$T --set goscape.playerdata.enabled=true >/dev/null 2>&1; then echo "    FAIL: no developer portal"; exit 1; fi
 
+# The browser client is a program of its own, in a pod of its own. What can go wrong
+# quietly: a client of another revision, or of another world, than the server's; its
+# pod taken for the server's; the game going through it.
+test-client: CLIENT_ON := --set client.enabled=true --set client.publicUrl=https://play.example.test
+test-client: ROUTE_ON := --set gateway.parentRefs[0].name=public --set gateway.routes.client.enabled=true
+test-client: ## render the browser client variants, including the guard rails
+	@set -e; \
+	T="helm template goscape-test $(CHART) -f $(CHART)"; ONE="$$T/single-binary-values.yaml"; \
+	WORLD="$$T/world-values.yaml --set goscape.loginServerAddress=mgmt:2004 --set goscape.friendsServerAddress=mgmt:2005"; \
+	image() { "$$@" -s templates/client.yaml | sed -n 's/^ *image: //p'; }; \
+	is() { [ "$$2" = "$$3" ] || { echo "    FAIL: $$1 is $$2, not $$3"; exit 1; }; }; \
+	v=$$(sed -n '/^client:/,$$s/^    version: //p' $(CHART)/values.yaml); \
+	echo "  the client is of the server's revision"; \
+	is "the default" "$$(image $$ONE $(CLIENT_ON))" "ghcr.io/goscape/goscape-client-web:rev291-$$v"; \
+	is "a release" "$$(image $$ONE $(CLIENT_ON) --set image.tag=rev245.2-v0.1.0)" "ghcr.io/goscape/goscape-client-web:rev245.2-$$v"; \
+	is "the newest" "$$(image $$ONE $(CLIENT_ON) --set image.tag=rev225)" "ghcr.io/goscape/goscape-client-web:rev225-$$v"; \
+	is "a tag" "$$(image $$ONE $(CLIENT_ON) --set image.tag=mine --set client.image.tag=other)" "ghcr.io/goscape/goscape-client-web:other"; \
+	echo "  its pod is not the server's, for any selector"; \
+	$$ONE $(CLIENT_ON) --set networkPolicy.enabled=true | awk '/^# Source/ {client = /client.yaml/} \
+		/app.kubernetes.io\/name: / {if (client != ($$2 == "goscape-client")) bad = 1; n++} END {exit bad || n < 10}' \
+		|| { echo "    FAIL: the client goes by the server's name, or the other way round"; exit 1; }; \
+	echo "  the game goes to the server and the page to the client, on World too"; \
+	for t in "$$ONE" "$$WORLD"; do \
+		r="$$($$t $(CLIENT_ON) $(ROUTE_ON) -s templates/httproutes.yaml | tr -s ' \n' ' ')"; \
+		echo "$$r" | grep -q -- '- play.example.test rules:.* - matches: - headers: - name: Upgrade value: websocket backendRefs: - name: goscape-test port: 8080 .* - backendRefs: - name: goscape-test-client port: 8080' \
+			|| { echo "    FAIL: $$r"; exit 1; }; \
+	done; \
+	echo "  World 1 is node 10, and the page is told of any other world"; \
+	is "the server's number" "$$($$ONE | grep -c '^      node_id: 10$$')" 2; \
+	W=(--set goscape.website.enabled=true --set goscape.website.publicUrl=https://www.example.test); \
+	play() { $$ONE $(CLIENT_ON) "$${W[@]}" "$$@" | sed -n 's/^      play_url: //p'; }; \
+	is "World 1" "$$(play)" "https://play.example.test"; \
+	is "World 2" "$$(play --set goscape.node.id=2)" "https://play.example.test/?argv=-node-id+11+-world-type+members"; \
+	is "a free world" "$$(play --set goscape.node.members=false)" "https://play.example.test/?argv=-node-id+10+-world-type+free"; \
+	is "another address" "$$(play --set goscape.website.playUrl=https://other.example.test)" "https://other.example.test"; \
+	echo "  default render has no client"; \
+	if $$ONE | grep -q 'client-web\|goscape-test-client'; then echo "    FAIL: the default render has the client"; exit 1; fi; \
+	refused() { why="$$1"; want="$$2"; shift 2; \
+		if out="$$("$$@" 2>&1)"; then echo "    FAIL: rendered with $$why"; exit 1; fi; \
+		echo "$$out" | grep -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
+	echo "  guards: no world, an own login key, an unknown revision, a route to nothing, World 0"; \
+	refused "the client on Management" "no world to play in" $$T/management-values.yaml $(CLIENT_ON); \
+	refused "the published client and an own key" "loginRsaKey" $$ONE $(CLIENT_ON) --set goscape.loginRsaKey.existingSecret=key; \
+	$$ONE $(CLIENT_ON) --set goscape.loginRsaKey.existingSecret=key --set client.image.repository=mine/client >/dev/null; \
+	refused "a server of no known revision" "client.image.tag is required" $$ONE $(CLIENT_ON) --set image.tag=mine; \
+	refused "a server known by its digest" "client.image.tag is required" $$ONE $(CLIENT_ON) --set image.digest=sha256:$$(printf '%064d' 0); \
+	refused "a route to a client that is off" "does not run client" $$ONE $(ROUTE_ON); \
+	refused "World 0" "goscape/node/id\|goscape.node.id" $$ONE --set goscape.node.id=0
+
 test-stopping: ## a pod gets the time its players' saves may take, and two worlds never overlap
 	@set -e; \
 	for mode in single-binary management world; do \
@@ -414,8 +464,11 @@ test-stopping: ## a pod gets the time its players' saves may take, and two world
 # others than those a release was last made of.
 OCI    ?= docker
 IMAGES ?= $(foreach rev,225 244 245.2 254 274 289 291,ghcr.io/goscape/goscape:rev$(rev))
-test-images: ## every published server accepts the config the chart writes
+test-images: ## every published server accepts the config the chart writes, and has a client
 	@OCI=$(OCI) tests/images.sh $(IMAGES)
+	@v=$$(sed -n '/^client:/,$$s/^    version: //p' $(CHART)/values.yaml); for i in $(IMAGES); do \
+		rev=$$(sed 's/.*:\(rev[0-9.]*\).*/\1/' <<<"$$i"); c=ghcr.io/goscape/goscape-client-web:$$rev-$$v; \
+		$(OCI) manifest inspect "$$c" >/dev/null || { echo "$$c does not exist" >&2; exit 1; }; echo "ok: $$c"; done
 
 test-install: ## install the chart in a cluster made for it (kind, kubectl)
 	@tests/install.sh
