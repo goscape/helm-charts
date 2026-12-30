@@ -8,7 +8,7 @@ SHELL := /usr/bin/env bash -o pipefail
 CHART := charts/goscape
 
 .DEFAULT_GOAL := all
-.PHONY: all help lint test test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-stopping test-images test-install check-version check-workflows
+.PHONY: all help lint test test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-stopping test-images test-install check-version check-workflows
 
 all: lint test check-workflows
 
@@ -41,6 +41,7 @@ test: ## render the chart for each example values file (cluster-free smoke)
 	$(MAKE) test-developer
 	$(MAKE) test-routes
 	$(MAKE) test-client
+	$(MAKE) test-postgres
 	$(MAKE) test-feed
 	$(MAKE) test-playerdata
 	$(MAKE) test-stopping
@@ -446,6 +447,33 @@ test-client: ## render the browser client variants, including the guard rails
 	refused "a server known by its digest" "client.image.tag is required" $$ONE $(CLIENT_ON) --set image.digest=sha256:$$(printf '%064d' 0); \
 	refused "a route to a client that is off" "does not run client" $$ONE $(ROUTE_ON); \
 	refused "World 0" "goscape/node/id\|goscape.node.id" $$ONE --set goscape.node.id=0
+
+# The password of a database and the certificate that stands in for it. A setup that
+# asks for certificates and does not check the server's must not render: it looks safe.
+test-postgres: PG := --set goscape.database.backend=postgres --set goscape.database.postgres.host=db
+test-postgres: CERT := --set goscape.database.postgres.sslmode=verify-full --set goscape.database.postgres.tls.caConfigMap=ca --set goscape.database.postgres.tls.clientSecret=db-client
+test-postgres: ## render the PostgreSQL variants, including the guard rails
+	@set -e; T="helm template goscape-test $(CHART) -f $(CHART)"; P=goscape.database.postgres; \
+	has() { echo "$$out" | grep -qF -- "$$1" || { echo "    FAIL: $$mode has no $$1"; exit 1; }; }; \
+	hasnot() { ! echo "$$out" | grep -qF -- "$$1" || { echo "    FAIL: $$mode has $$1"; exit 1; }; }; \
+	for mode in single-binary management; do \
+		out="$$($$T/$$mode-values.yaml $(PG) --set $$P.existingSecret=pw)"; \
+		has 'dsn: postgres://goscape:$${GOSCAPE_DB_PASSWORD}@db:5432/goscape?sslmode=prefer'; has 'name: GOSCAPE_DB_PASSWORD'; hasnot goscape-postgres; \
+		out="$$($$T/$$mode-values.yaml $(PG) $(CERT))"; \
+		has 'dsn: postgres://goscape@db:5432/goscape?sslmode=verify-full&sslrootcert=/etc/goscape-postgres/ca.crt&sslcert=/etc/goscape-postgres/tls.crt&sslkey=/etc/goscape-postgres/tls.key'; \
+		has 'mountPath: /etc/goscape-postgres'; has 'name: "db-client"'; hasnot GOSCAPE_DB_PASSWORD; \
+		out="$$($$T/$$mode-values.yaml $(PG) $(CERT) --set $$P.tls.clientSecret= --set $$P.existingSecret=pw)"; \
+		has 'goscape:$${GOSCAPE_DB_PASSWORD}@db:5432/goscape?sslmode=verify-full&sslrootcert=/etc/goscape-postgres/ca.crt'; hasnot sslcert=; \
+	done; echo "  a password, a certificate, and a password with the server checked"; \
+	mode=world; out="$$($$T/world-values.yaml --set goscape.loginServerAddress=m:1 --set goscape.friendsServerAddress=m:2 $(PG) $(CERT))"; \
+	hasnot goscape-postgres; hasnot postgres://; echo "  a world has nothing of it"; \
+	refused() { why="$$1"; want="$$2"; shift 2; \
+		if out="$$("$$@" 2>&1)"; then echo "    FAIL: rendered with $$why"; exit 1; fi; \
+		echo "$$out" | grep -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
+	refused "no way to log in" "existingSecret or" $$T/single-binary-values.yaml $(PG); \
+	refused "a certificate and no check of the server" "sslmode" $$T/single-binary-values.yaml $(PG) $(CERT) --set $$P.sslmode=prefer; \
+	refused "a made-up sslmode" "sslmode" $$T/single-binary-values.yaml $(PG) $(CERT) --set $$P.sslmode=yes; \
+	echo "  guards: no way to log in, a server that is not checked, an unknown sslmode"
 
 test-stopping: ## a pod gets the time its players' saves may take, and two worlds never overlap
 	@set -e; \

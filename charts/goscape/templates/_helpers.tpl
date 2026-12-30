@@ -178,7 +178,7 @@ database:
 {{- if eq $g.database.backend "postgres" }}
   backend: postgres
   postgres:
-    dsn: {{ printf "postgres://%s:${GOSCAPE_DB_PASSWORD}@%s:%d/%s?sslmode=%s" $g.database.postgres.user (required "goscape.database.postgres.host is required when backend=postgres" $g.database.postgres.host) (int $g.database.postgres.port) $g.database.postgres.database $g.database.postgres.sslmode | quote }}
+    dsn: {{ include "goscape.postgresDSN" . | quote }}
 {{- else }}
   backend: sqlite
   sqlite:
@@ -446,6 +446,25 @@ world:
 {{- .Values.goscape.website.existingNewsConfigMap | default (printf "%s-news" (include "goscape.fullname" .)) -}}
 {{- end -}}
 
+{{/* goscape.postgresDSN: where the database is, and how goscape logs in to it. The
+     files are read again for each new connection, so a renewed certificate needs
+     no restart. */}}
+{{- define "goscape.postgresDSN" -}}
+{{- $pg := .Values.goscape.database.postgres -}}
+{{- $host := required "goscape.database.postgres.host is required when backend=postgres" $pg.host -}}
+{{- if not (or $pg.existingSecret $pg.tls.clientSecret) -}}
+{{- fail "goscape.database.postgres.existingSecret or .tls.clientSecret is required when backend=postgres: goscape logs in with a password or a certificate" -}}
+{{- end -}}
+{{- if and (or $pg.tls.caConfigMap $pg.tls.clientSecret) (has $pg.sslmode (list "disable" "allow" "prefer")) -}}
+{{- fail "goscape.database.postgres.tls requires sslmode verify-full (or verify-ca, require): any other goes on without TLS, or without a look at the server's certificate" -}}
+{{- end -}}
+{{- $user := $pg.user -}}
+{{- if $pg.existingSecret -}}{{- $user = printf "%s:${GOSCAPE_DB_PASSWORD}" $user -}}{{- end -}}
+{{- printf "postgres://%s@%s:%d/%s?sslmode=%s" $user $host (int $pg.port) $pg.database $pg.sslmode -}}
+{{- if $pg.tls.caConfigMap -}}&sslrootcert=/etc/goscape-postgres/ca.crt{{- end -}}
+{{- if $pg.tls.clientSecret -}}&sslcert=/etc/goscape-postgres/tls.crt&sslkey=/etc/goscape-postgres/tls.key{{- end -}}
+{{- end -}}
+
 {{/* goscape.config — baseConfig with extraConfig deep-merged over it */}}
 {{- define "goscape.config" -}}
 {{- $base := include "goscape.baseConfig" . | fromYaml -}}
@@ -461,6 +480,8 @@ world:
 {{- $mode := $ctx.Values.deploymentMode -}}
 {{- $g := $ctx.Values.goscape -}}
 {{- $pgActive := and (eq $g.database.backend "postgres") (or (eq $mode "SingleBinary") (eq $mode "Management")) -}}
+{{- $pgPassword := and $pgActive $g.database.postgres.existingSecret -}}
+{{- $pgFiles := and $pgActive (or $g.database.postgres.tls.caConfigMap $g.database.postgres.tls.clientSecret) -}}
 {{- $acct := $g.account -}}
 {{- $acctActive := and $acct.enabled (or (eq $mode "SingleBinary") (eq $mode "Management")) -}}
 {{- $acctSecret := and $acctActive $acct.existingSecret -}}
@@ -506,7 +527,7 @@ spec:
         {{- with $w.extraArgs }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- if or $pgActive $acctSecret $internalSecret $w.extraEnv }}
+      {{- if or $pgPassword $acctSecret $internalSecret $w.extraEnv }}
       env:
         {{- if $internalSecret }}
         {{- /* Not optional: a missing key must stop the pod, never start it
@@ -517,11 +538,11 @@ spec:
               name: {{ $internalSecret }}
               key: {{ $g.internalGrpc.secretKey }}
         {{- end }}
-        {{- if $pgActive }}
+        {{- if $pgPassword }}
         - name: GOSCAPE_DB_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: {{ required "goscape.database.postgres.existingSecret is required when backend=postgres" $g.database.postgres.existingSecret }}
+              name: {{ $g.database.postgres.existingSecret }}
               key: {{ $g.database.postgres.secretKey }}
         {{- end }}
         {{- if $acctSecret }}
@@ -694,6 +715,11 @@ spec:
           mountPath: /etc/goscape-oidc
           readOnly: true
         {{- end }}
+        {{- if $pgFiles }}
+        - name: postgres
+          mountPath: /etc/goscape-postgres
+          readOnly: true
+        {{- end }}
         {{- if or (eq $mode "SingleBinary") (eq $mode "Management") }}
         - name: data
           mountPath: {{ $ctx.Values.goscape.dataPath }}
@@ -734,6 +760,29 @@ spec:
           {{- range $acct.oidc.signingKeys }}
           - key: {{ . | quote }}
             path: {{ . | quote }}
+          {{- end }}
+    {{- end }}
+    {{- if $pgFiles }}
+    - name: postgres
+      projected:
+        # Readable to the group, which is that of the process (fsGroup).
+        defaultMode: 0440
+        sources:
+          {{- with $g.database.postgres.tls.caConfigMap }}
+          - configMap:
+              name: {{ . | quote }}
+              items:
+                - key: ca.crt
+                  path: ca.crt
+          {{- end }}
+          {{- with $g.database.postgres.tls.clientSecret }}
+          - secret:
+              name: {{ . | quote }}
+              items:
+                - key: tls.crt
+                  path: tls.crt
+                - key: tls.key
+                  path: tls.key
           {{- end }}
     {{- end }}
     {{- if and (or (eq $mode "SingleBinary") (eq $mode "Management")) (not $ctx.Values.persistence.enabled) }}

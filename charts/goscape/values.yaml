@@ -182,7 +182,8 @@ goscape:
       database: goscape
       # -- Database user
       user: goscape
-      # -- Existing Secret holding the database password (required when backend=postgres)
+      # -- Existing Secret holding the database password. Required when backend=postgres,
+      # unless goscape logs in with a certificate (tls.clientSecret)
       existingSecret: ""
       # -- Key in existingSecret containing the password (a key name, not a credential)
       secretKey: password
@@ -190,6 +191,14 @@ goscape:
       # supports it and falls back to cleartext otherwise; set `require`
       # (or stricter) for hardened deployments, `disable` to force cleartext.
       sslmode: prefer
+      # With one of these, sslmode has to be verify-full (or verify-ca, require).
+      tls:
+        # -- Existing ConfigMap whose key ca.crt has the authorities that the
+        # server's certificate may be from
+        caConfigMap: ""
+        # -- Existing Secret with a certificate for the database user (tls.crt and
+        # tls.key, as cert-manager makes it), to log in with instead of a password
+        clientSecret: ""
 
   # -- Account module: player portal (HTTP) + AccountService gRPC
   #    (Management / SingleBinary modes; sets account.*). Off by default:

@@ -49,6 +49,10 @@ config everything-postgres -f tests/everything-values.yaml --set deploymentMode=
 	--set goscape.loginRsaKey.existingSecret= \
 	--set goscape.database.backend=postgres --set goscape.database.postgres.host=db \
 	--set goscape.database.postgres.existingSecret=s
+config certificates -f $chart/management-values.yaml \
+	--set goscape.database.backend=postgres --set goscape.database.postgres.host=db \
+	--set goscape.database.postgres.sslmode=verify-full --set goscape.database.postgres.tls.caConfigMap=ca \
+	--set goscape.database.postgres.tls.clientSecret=s
 chmod -R a+rX "$work"
 
 bad=0

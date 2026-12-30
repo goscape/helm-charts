@@ -120,6 +120,29 @@ The token is sent in clear text inside the cluster. It stops a pod that can mere
 
 > **NetworkPolicy is same-namespace.** When `networkPolicy.enabled=true` in Management mode, only goscape pods carrying `app.kubernetes.io/name: goscape` in the **same namespace** may reach the login/friends gRPC ports. Install World releases in the same namespace as the Management release (or adjust the policy). The ports of the sites and APIs are open to the whole cluster, for the gateway.
 
+### PostgreSQL
+
+The central database is SQLite on the release's volume unless you name a PostgreSQL
+server. The players' saves stay on the volume either way.
+
+```yaml
+goscape:
+  database:
+    backend: postgres
+    postgres:
+      host: db.example.com
+      existingSecret: goscape-db    # its key "password"
+      sslmode: verify-full
+      tls:
+        caConfigMap: my-ca          # its key "ca.crt"
+```
+
+`tls.clientSecret` names a Secret with a certificate for the database user, such as
+cert-manager makes, and goscape then logs in with that and needs no password. A renewed
+certificate is used without a restart.
+
+goscape creates its tables itself, so the database user has to own the database.
+
 ### Browser client
 
 `client.enabled=true` adds the game's client for the browser to a `SingleBinary` or
