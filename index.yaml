@@ -1,0 +1,25 @@
+apiVersion: v1
+entries:
+  goscape:
+  - apiVersion: v2
+    appVersion: rev291-v0.1.0
+    created: "2026-12-30T16:41:46.814360868Z"
+    description: A RuneScape game server in Go, with its account portal, website and
+      APIs, on one pod or spread over many worlds.
+    digest: df65c25a8e6e87021304e1fde20aade7801a76d9c8dad799bc3bb2c9c7855e6d
+    home: https://goscape.github.io/goscape/
+    keywords:
+    - runescape
+    - game-server
+    maintainers:
+    - name: zsrv
+      url: https://github.com/zsrv
+    name: goscape
+    sources:
+    - https://github.com/goscape/helm-charts/tree/main/charts/goscape
+    - https://github.com/goscape/goscape
+    type: application
+    urls:
+    - https://github.com/goscape/helm-charts/releases/download/goscape-0.4.0/goscape-0.4.0.tgz
+    version: 0.4.0
+generated: "2026-12-30T16:41:46.81436448Z"
