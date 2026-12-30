@@ -1,0 +1,38 @@
+# Publishes a chart whose version is new: as a GitHub release, and in the index on
+# gh-pages, which is what `helm repo add` reads. A push that raises no version
+# publishes nothing.
+name: release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release, and push the index to gh-pages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # what is new is told by the tags
+      - name: Who the commit on gh-pages is by
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - uses: helm/chart-releaser-action@92c6b97fa9f664492a2592e0d1d80bc6bf378957 # v1.9.0
+        with:
+          skip_existing: true
+        env:
+          CR_TOKEN: ${{ github.token }}

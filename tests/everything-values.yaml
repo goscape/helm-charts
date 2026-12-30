@@ -1,0 +1,49 @@
+# Every module the chart knows, for tests/images.sh. Not an example to start from.
+gateway:
+  trustedProxies: ["10.42.0.0/16"]
+admin:
+  pprof: true
+goscape:
+  shutdownDelay: 5s
+  internalGrpc:
+    existingSecret: internal
+  loginRsaKey:
+    existingSecret: login-rsa
+  hiscore:
+    corsOrigins: ["*"]
+  account:
+    enabled: true
+    publicUrl: https://account.example.test
+    cookieDomain: example.test
+    existingSecret: account
+    gameLogin: true
+    twoFactor:
+      adminRequired: true
+    smtp:
+      host: mail.example.test
+      from: goscape@example.test
+    oidc:
+      existingSecret: oidc
+      clients:
+        - id: forum
+          name: The Forum
+          redirectUris: ["https://forum.example.test/callback"]
+          email: true
+  website:
+    enabled: true
+    publicUrl: https://www.example.test
+    news:
+      2026-12-27-new-world.md: |
+        # A new world
+  developer:
+    enabled: true
+    publicUrl: https://developers.example.test
+    apis:
+      hiscores: {url: "https://hiscores.example.test"}
+      feed: {url: "https://feed.example.test"}
+      playerdata: {url: "https://players.example.test"}
+  feed:
+    enabled: true
+    webhooks: true
+  playerdata:
+    enabled: true
