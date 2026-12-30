@@ -10,7 +10,12 @@
     ":semanticCommitScopeDisabled"
   ],
   "minimumReleaseAge": "7 days",
+  "prHourlyLimit": 0,
   "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "groupName": "security updates",
+    "groupSlug": "security"
+  },
   "customManagers": [
     {
       "customType": "regex",
