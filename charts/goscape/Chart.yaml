@@ -2,10 +2,10 @@ apiVersion: v2
 name: goscape
 description: A RuneScape game server in Go, with its browser client, account portal, website and APIs, on one pod or spread over many worlds.
 type: application
-version: 0.6.0
+version: 0.6.1
 # The image that is installed unless image.tag says otherwise. Every game
 # revision has one of its own; the newest is the default.
-appVersion: rev291-v0.1.0
+appVersion: rev291-v0.1.1
 home: https://goscape.github.io/goscape/
 sources:
   - https://github.com/goscape/helm-charts/tree/main/charts/goscape
