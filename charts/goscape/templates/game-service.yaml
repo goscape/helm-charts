@@ -9,9 +9,8 @@ metadata:
   name: {{ include "goscape.fullname" $ }}-game
   labels:
     {{- include "goscape.labels" $ | nindent 4 }}
-  {{- with .annotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" $ "own" .annotations) }}
+  {{- . | nindent 2 }}
   {{- end }}
 spec:
   type: {{ .type }}

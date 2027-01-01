@@ -52,10 +52,8 @@ serviceAccount:
 #
 # The port is deliberately NOT on any Service or route: /readyz
 # reports module names and states, so it stays inside the pod. It is likewise
-# absent from the NetworkPolicy, which today writes no rule for probe traffic at
-# all (the Management mode's existing tcpSocket probe port is already only
-# allowed from goscape pods) — this chart relies on the CNI treating kubelet
-# probes as node-local rather than as policy-governed ingress.
+# absent from the NetworkPolicy, which needs no rule for probes: they come from the
+# node the pod runs on, and that is always allowed.
 #
 # Set enabled: false to bind nothing and probe the modules' own ports instead
 # (tcpSocket liveness, ondemand `/healthz` or tcpSocket readiness).
@@ -75,7 +73,7 @@ admin:
 
 # goscape application config (rendered into config.yaml)
 goscape:
-  # -- Log level: debug | info | warn | error
+  # -- Log level: trace | debug | info | warn | error
   logLevel: info
   # -- Log format: text | json
   logFormat: json
@@ -87,12 +85,8 @@ goscape:
   # -- How long a world that is stopping waits for the login service to accept
   # its players' saves (sets world.shutdown_save_timeout). It takes that long
   # only while the login service is away, as when one `helm upgrade` restarts
-  # both.
+  # both. Kubernetes gives the pod both of these and half a minute to stop.
   shutdownSaveTimeout: 1m
-  # -- How long Kubernetes lets a pod stop before it kills it. More than
-  # shutdownDelay and shutdownSaveTimeout together, or players lose what they
-  # did since their last autosave.
-  terminationGracePeriodSeconds: 90
   # -- Path to the baked-in packed cache (must match the image)
   cachePath: /usr/share/goscape/pack
   # -- Data dir for stateful modes (central sqlite DB + player saves)
@@ -401,9 +395,9 @@ singleBinary:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
-  # -- Liveness probe: tcpSocket on the primary port (world-tcp, or login-grpc
-  #    in Management). /healthz is deliberately NOT used for liveness — it
-  #    returns 503 during a slow cold-cache boot and must not restart the pod.
+  # Whether the process is up (/healthz of the admin listener; without it, whether
+  # the game's port is open, or the login service's in Management). It says nothing
+  # of a world that is slow or still loading, which a restart would not help.
   livenessProbe:
     enabled: true
     initialDelaySeconds: 60
@@ -418,10 +412,11 @@ management:
   replicas: 1
   resources:
     requests:
-      cpu: 500m
-      memory: 1Gi
+      cpu: 250m
+      memory: 256Mi
     limits:
-      # -- The world process fills to its GC ceiling at ~1.1-1.3Gi under load; 2Gi leaves headroom.
+      # -- There is no world in it. It needs the room for many logins at a time: to
+      # check one password takes 64Mi
       memory: 2Gi
   podAnnotations: {}
   podLabels: {}
@@ -443,9 +438,9 @@ management:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
-  # -- Liveness probe: tcpSocket on the primary port (world-tcp, or login-grpc
-  #    in Management). /healthz is deliberately NOT used for liveness — it
-  #    returns 503 during a slow cold-cache boot and must not restart the pod.
+  # Whether the process is up (/healthz of the admin listener; without it, whether
+  # the game's port is open, or the login service's in Management). It says nothing
+  # of a world that is slow or still loading, which a restart would not help.
   livenessProbe:
     enabled: true
     initialDelaySeconds: 60
@@ -487,9 +482,9 @@ world:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
-  # -- Liveness probe: tcpSocket on the primary port (world-tcp, or login-grpc
-  #    in Management). /healthz is deliberately NOT used for liveness — it
-  #    returns 503 during a slow cold-cache boot and must not restart the pod.
+  # Whether the process is up (/healthz of the admin listener; without it, whether
+  # the game's port is open, or the login service's in Management). It says nothing
+  # of a world that is slow or still loading, which a restart would not help.
   livenessProbe:
     enabled: true
     initialDelaySeconds: 60
@@ -653,8 +648,10 @@ gateway:
       annotations: {}
 
 podDisruptionBudget:
+  # -- Keep the pod where it is until somebody stops it. There is one, so draining its
+  # node ends the game for everybody on it. With this, `kubectl drain` waits for you
+  # to delete the pod, at a time that suits the players
   enabled: false
-  maxUnavailable: 1
 
 networkPolicy:
   enabled: false

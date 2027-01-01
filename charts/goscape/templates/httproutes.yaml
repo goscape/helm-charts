@@ -43,9 +43,8 @@ metadata:
   name: {{ include "goscape.fullname" $ }}-{{ $name }}
   labels:
     {{- include "goscape.labels" $ | nindent 4 }}
-  {{- with $route.annotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" $ "own" $route.annotations) }}
+  {{- . | nindent 2 }}
   {{- end }}
 spec:
   parentRefs:

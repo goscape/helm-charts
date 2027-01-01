@@ -22,12 +22,51 @@
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{/* goscape.annotations: the annotations of a resource: those for all, and its own
+(call with dict "ctx" . "own" <map>). Empty when there are none. */}}
+{{- define "goscape.annotations" -}}
+{{- with mergeOverwrite (dict) .ctx.Values.commonAnnotations (.own | default dict) -}}
+annotations:
+  {{- toYaml . | nindent 2 }}
+{{- end -}}
+{{- end -}}
+
+{{/* goscape.version: what the version label says of an image: its tag, as far as a
+label can hold it. A digest says nothing about the version (call with the reference). */}}
+{{- define "goscape.version" -}}
+{{- if not (contains "@" .) -}}
+app.kubernetes.io/version: {{ regexReplaceAll "^.*:" . "" | trunc 63 | trimAll "-_." | quote }}
+{{- end -}}
+{{- end -}}
+
+{{/* goscape.seconds: how many seconds a duration such as 1m30s is */}}
+{{- define "goscape.seconds" -}}
+{{- if not (regexMatch "^([0-9]+h)?([0-9]+m)?([0-9]+s)?$" .) -}}
+{{- fail (printf "%q is not a duration in hours, minutes and seconds, such as 1m30s" .) -}}
+{{- end -}}
+{{- $n := 0 -}}
+{{- range $unit, $seconds := dict "h" 3600 "m" 60 "s" 1 -}}
+{{- with regexFind (printf "[0-9]+%s" $unit) $ -}}
+{{- $n = add $n (mul (trimSuffix $unit . | atoi) $seconds) -}}
+{{- end -}}
+{{- end -}}
+{{- $n -}}
+{{- end -}}
+
+{{/* goscape.gracePeriod: how long a pod may take to stop before Kubernetes kills it.
+What the players did since their last autosave is lost then, so it is as long as the
+server may need by its own settings, and half a minute. */}}
+{{- define "goscape.gracePeriod" -}}
+{{- $g := .Values.goscape -}}
+{{- add (include "goscape.seconds" $g.shutdownDelay | atoi) (include "goscape.seconds" $g.shutdownSaveTimeout | atoi) 30 -}}
+{{- end -}}
+
 {{/* Common labels */}}
 {{- define "goscape.labels" -}}
 helm.sh/chart: {{ include "goscape.chart" . }}
 {{ include "goscape.selectorLabels" . }}
-{{- if .Chart.AppVersion }}
-app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- with include "goscape.version" (include "goscape.image" .) }}
+{{ . }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/component: {{ .Values.deploymentMode | lower }}
@@ -95,6 +134,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "goscape.clientLabels" -}}
 helm.sh/chart: {{ include "goscape.chart" . }}
 {{ include "goscape.clientSelectorLabels" . }}
+{{- with include "goscape.version" (include "goscape.clientImage" .) }}
+{{ . }}
+{{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/component: client
 {{- with .Values.commonLabels }}
@@ -536,7 +578,7 @@ spec:
   securityContext:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  terminationGracePeriodSeconds: {{ $g.terminationGracePeriodSeconds }}
+  terminationGracePeriodSeconds: {{ include "goscape.gracePeriod" $ctx }}
   containers:
     - name: goscape
       image: {{ include "goscape.image" $ctx }}

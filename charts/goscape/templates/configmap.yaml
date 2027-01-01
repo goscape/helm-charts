@@ -4,9 +4,8 @@ metadata:
   name: {{ include "goscape.fullname" . }}
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
-  {{- with .Values.commonAnnotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
   {{- end }}
 data:
   config.yaml: |
@@ -21,9 +20,8 @@ metadata:
   name: {{ include "goscape.newsConfigMap" . }}
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
-  {{- with .Values.commonAnnotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
   {{- end }}
 {{- with .Values.goscape.website.news }}
 data:

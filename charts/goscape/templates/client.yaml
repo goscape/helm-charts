@@ -12,9 +12,8 @@ metadata:
   name: {{ include "goscape.clientName" . }}
   labels:
     {{- include "goscape.clientLabels" . | nindent 4 }}
-  {{- with .Values.commonAnnotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
   {{- end }}
 spec:
   replicas: {{ $c.replicas }}
@@ -92,6 +91,9 @@ metadata:
   name: {{ include "goscape.clientName" . }}
   labels:
     {{- include "goscape.clientLabels" . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
+  {{- end }}
 spec:
   type: ClusterIP
   selector:
@@ -109,6 +111,9 @@ metadata:
   name: {{ include "goscape.clientName" . }}
   labels:
     {{- include "goscape.clientLabels" . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
+  {{- end }}
 spec:
   podSelector:
     matchLabels:

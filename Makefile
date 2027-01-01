@@ -488,9 +488,9 @@ test-stopping: ## a pod gets the time its players' saves may take, and two world
 	for mode in single-binary management world; do \
 		out=$$(helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
 			$$([ $$mode = world ] && echo "--set goscape.loginServerAddress=mgmt:2004 --set goscape.friendsServerAddress=mgmt:2005") \
-			--set goscape.shutdownSaveTimeout=2m --set goscape.terminationGracePeriodSeconds=150); \
-		echo "$$out" | grep -q '^      terminationGracePeriodSeconds: 150$$' || { echo "$$mode: no grace period"; exit 1; }; \
-		echo "$$out" | grep -q 'shutdown_save_timeout: 2m$$' || { echo "$$mode: no save timeout"; exit 1; }; \
+			--set goscape.shutdownSaveTimeout=1h2m --set goscape.shutdownDelay=15s); \
+		echo "$$out" | grep -q '^      terminationGracePeriodSeconds: 3765$$' || { echo "$$mode: no grace period"; exit 1; }; \
+		echo "$$out" | grep -q 'shutdown_save_timeout: 1h2m$$' || { echo "$$mode: no save timeout"; exit 1; }; \
 		if [ $$mode = world ]; then echo "$$out" | grep -q '^    type: Recreate$$' || { echo "a new world may start beside the old one"; exit 1; }; fi; \
 	done
 	@echo "ok: stopping"

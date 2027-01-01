@@ -5,9 +5,8 @@ metadata:
   name: {{ include "goscape.fullname" . }}
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
-  {{- with .Values.service.annotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" .Values.service.annotations) }}
+  {{- . | nindent 2 }}
   {{- end }}
 spec:
   type: {{ .Values.service.type }}
@@ -83,6 +82,9 @@ metadata:
   name: {{ include "goscape.fullname" . }}-headless
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
+  {{- end }}
 spec:
   clusterIP: None
   selector:

@@ -5,8 +5,13 @@ metadata:
   name: {{ include "goscape.fullname" . }}
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
+  {{- end }}
 spec:
-  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  # There is one pod, so a budget can only say no: a node is not drained until
+  # somebody has ended the game at a time that suits the players.
+  maxUnavailable: 0
   selector:
     matchLabels:
       {{- include "goscape.selectorLabels" . | nindent 6 }}

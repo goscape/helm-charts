@@ -546,9 +546,9 @@ the pod leaves its Service endpoints before it stops accepting.
 A world that stops hands its players' saves to the login service, and waits for
 that service when it is away: `goscape.shutdownSaveTimeout` (default `1m`) at
 most. A `helm upgrade` that restarts both needs this. What has not arrived by then
-is lost, and the players go back to their last autosave. Kubernetes kills a pod
-that takes longer to stop than `goscape.terminationGracePeriodSeconds` (default
-`90`), so keep that above `shutdownDelay` and `shutdownSaveTimeout` together.
+is lost, and the players go back to their last autosave. The pod's
+`terminationGracePeriodSeconds` follows from these two: as long as both together, and
+half a minute.
 
 `--config.expand-env=true` is always on, so `${VAR}` references inside
 `goscape.extraConfig` resolve from the container's environment — set the var

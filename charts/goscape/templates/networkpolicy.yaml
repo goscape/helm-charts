@@ -5,6 +5,9 @@ metadata:
   name: {{ include "goscape.fullname" . }}
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
+  {{- end }}
 spec:
   podSelector:
     matchLabels:

@@ -7,9 +7,8 @@ metadata:
   name: {{ include "goscape.fullname" . }}
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
-  {{- with .Values.commonAnnotations }}
-  annotations:
-    {{- toYaml . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
   {{- end }}
 spec:
   replicas: {{ include "goscape.replicas" . }}

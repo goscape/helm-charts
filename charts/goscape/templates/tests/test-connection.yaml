@@ -4,9 +4,9 @@ metadata:
   name: {{ include "goscape.fullname" . }}-test-connection
   labels:
     {{- include "goscape.labels" . | nindent 4 }}
-  annotations:
-    "helm.sh/hook": test
-    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+  {{- with include "goscape.annotations" (dict "ctx" . "own" (dict "helm.sh/hook" "test" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded")) }}
+  {{- . | nindent 2 }}
+  {{- end }}
 spec:
   {{- with .Values.image.pullSecrets }}
   imagePullSecrets:
