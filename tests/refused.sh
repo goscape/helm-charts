@@ -21,7 +21,7 @@ refused() {
 		bad=1
 	fi
 }
-world=(--set deploymentMode=World,goscape.loginServerAddress=m:2004,goscape.friendsServerAddress=m:2005)
+world=(--set "deploymentMode=World,goscape.loginServerAddress=m:2004,goscape.friendsServerAddress=m:2005")
 
 # Mistyped names, one in each kind of place.
 for typo in goscape.node.producton=false networkPolicy.enable=true goscape.internalGrpc.existingsecret=s \
@@ -54,7 +54,7 @@ refused "needs goscape.account.enabled" --set goscape.account.staffService.exist
 # A second copy of the server, also for somebody who skips the schema.
 for skip in "" --skip-schema-validation; do
 	for w in singleBinary management; do
-		refused "$w[./]replicas" --set "deploymentMode=${w^},$w.replicas=2" $skip
+		refused "${w}[./]replicas" --set "deploymentMode=${w^},$w.replicas=2" $skip
 	done
 	refused 'world[./]replicas' "${world[@]}" --set world.replicas=2 $skip
 done

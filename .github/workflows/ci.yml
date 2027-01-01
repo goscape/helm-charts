@@ -23,9 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0 # the tags, for the check of the version
       - name: Lint and render
         run: make
+      - name: Mistakes in the shell scripts
+        run: make lint-scripts
       - name: Kubernetes takes what the chart writes
         run: make test-kubernetes
       - name: A changed chart has a new version
@@ -35,6 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Every published server accepts the config the chart writes
         run: make test-images
 
@@ -42,5 +47,7 @@ jobs:
     runs-on: ubuntu-latest # has kind, helm and kubectl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install, test and upgrade in a cluster of its own
         run: make test-install

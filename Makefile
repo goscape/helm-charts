@@ -8,7 +8,7 @@ SHELL := /usr/bin/env bash -o pipefail
 CHART := charts/goscape
 
 .DEFAULT_GOAL := all
-.PHONY: all help lint test test-schema test-refused snapshots test-snapshots test-kubernetes test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-memory test-stopping test-images test-install check-version check-workflows
+.PHONY: all help lint lint-scripts test test-schema test-refused snapshots test-snapshots test-kubernetes test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-memory test-stopping test-images test-install check-version check-workflows
 
 all: lint test check-workflows
 
@@ -25,6 +25,9 @@ lint: ## lint the helm chart against each example values file
 		--set goscape.account.enabled=true \
 		--set goscape.account.publicUrl=https://portal.example.test \
 		--set goscape.account.existingSecret=goscape-account
+
+lint-scripts: ## look for mistakes in the shell scripts (needs shellcheck)
+	shellcheck -x tests/*.sh
 
 test: test-schema test-refused test-snapshots ## render the chart for each example values file (cluster-free smoke)
 	helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml >/dev/null
