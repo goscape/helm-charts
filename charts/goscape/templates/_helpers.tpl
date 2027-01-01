@@ -62,6 +62,20 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
+{{/* How many of the server: one, or none while it is stopped. The schema says so too,
+but that can be skipped, and what a second one destroys does not come back. */}}
+{{- define "goscape.replicas" -}}
+{{- $key := dict "SingleBinary" "singleBinary" "Management" "management" "World" "world" | dig .Values.deploymentMode "" -}}
+{{- $n := int (index .Values $key).replicas -}}
+{{- if gt $n 1 -}}
+{{- if eq $key "world" -}}
+{{- fail "world.replicas must be 1, or 0: two worlds of one number log each other's players out and write over their saves. For another world, install another release with a goscape.node.id of its own" -}}
+{{- end -}}
+{{- fail (printf "%s.replicas must be 1, or 0: each replica would have a database and saves of its own" $key) -}}
+{{- end -}}
+{{- $n -}}
+{{- end -}}
+
 {{/* What the game calls a world: World 1 is node 10. */}}
 {{- define "goscape.nodeId" -}}
 {{- add .Values.goscape.node.id 9 -}}

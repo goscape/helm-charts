@@ -372,6 +372,7 @@ singleBinary:
   replicas: 1
   resources:
     requests:
+  # -- 1, or 0 to stop it. Two would each have a database and saves of their own
       cpu: 500m
       memory: 1Gi
     limits:
@@ -413,6 +414,7 @@ management:
   replicas: 1
   resources:
     requests:
+  # -- 1, or 0 to stop it. Two would each have a database and saves of their own
       cpu: 500m
       memory: 1Gi
     limits:
@@ -454,6 +456,9 @@ world:
   replicas: 1
   resources:
     requests:
+  # -- 1, or 0 to stop it. Two would have the same number, and each would log the
+  # other's players out and write over their saves. For another world, install
+  # another release with a goscape.node.id of its own
       cpu: 500m
       memory: 1Gi
     limits:
