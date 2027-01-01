@@ -321,9 +321,9 @@ account:
   gate:
     providers:
       {{- toYaml $acct.gate.providers | nindent 6 }}
-  {{- with $acct.disposableEmail }}
+  {{- if or $acct.disposableEmail.extra $acct.disposableEmail.allow }}
   disposable_email:
-    {{- toYaml . | nindent 4 }}
+    {{- toYaml $acct.disposableEmail | nindent 4 }}
   {{- end }}
   {{- with $acct.oidc.clients }}
   oidc:

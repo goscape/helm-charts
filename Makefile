@@ -8,7 +8,7 @@ SHELL := /usr/bin/env bash -o pipefail
 CHART := charts/goscape
 
 .DEFAULT_GOAL := all
-.PHONY: all help lint test test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-stopping test-images test-install check-version check-workflows
+.PHONY: all help lint test test-schema test-refused test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-stopping test-images test-install check-version check-workflows
 
 all: lint test check-workflows
 
@@ -26,7 +26,7 @@ lint: ## lint the helm chart against each example values file
 		--set goscape.account.publicUrl=https://portal.example.test \
 		--set goscape.account.existingSecret=goscape-account
 
-test: ## render the chart for each example values file (cluster-free smoke)
+test: test-schema test-refused ## render the chart for each example values file (cluster-free smoke)
 	helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml >/dev/null
 	helm template goscape-test $(CHART) -f $(CHART)/management-values.yaml >/dev/null
 	helm template goscape-test $(CHART) -f $(CHART)/world-values.yaml \
@@ -45,6 +45,14 @@ test: ## render the chart for each example values file (cluster-free smoke)
 	$(MAKE) test-feed
 	$(MAKE) test-playerdata
 	$(MAKE) test-stopping
+
+# values.schema.json is what turns a mistyped value into an error. It does so only
+# for what it knows, and a new value is easily left out of it.
+test-schema: ## the schema and values.yaml have the same values, and the schema takes no others
+	@python3 tests/schema.py $(CHART)
+
+test-refused: ## values that cannot work are refused, each with the right reason
+	@tests/refused.sh
 
 # The profiler shows what the process holds in memory, so it is opt-in: a
 # default render must not turn it on, the value must reach the config when it
