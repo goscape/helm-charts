@@ -15,6 +15,15 @@ metadata:
 spec:
   type: {{ .type }}
   externalTrafficPolicy: {{ .externalTrafficPolicy }}
+  {{- if eq .type "LoadBalancer" }}
+  {{- with .loadBalancerClass }}
+  loadBalancerClass: {{ . | quote }}
+  {{- end }}
+  {{- with .loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- end }}
   selector:
     {{- include "goscape.selectorLabels" $ | nindent 4 }}
   ports:

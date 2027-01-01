@@ -8,7 +8,7 @@ SHELL := /usr/bin/env bash -o pipefail
 CHART := charts/goscape
 
 .DEFAULT_GOAL := all
-.PHONY: all help lint test test-schema test-refused test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-stopping test-images test-install check-version check-workflows
+.PHONY: all help lint test test-schema test-refused test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-memory test-stopping test-images test-install check-version check-workflows
 
 all: lint test check-workflows
 
@@ -45,6 +45,7 @@ test: test-schema test-refused ## render the chart for each example values file 
 	$(MAKE) test-feed
 	$(MAKE) test-playerdata
 	$(MAKE) test-stopping
+	$(MAKE) test-memory
 
 # values.schema.json is what turns a mistyped value into an error. It does so only
 # for what it knows, and a new value is easily left out of it.
@@ -498,6 +499,17 @@ test-postgres: ## render the PostgreSQL variants, including the guard rails
 	refused "a certificate and no check of the server" "sslmode" $$T/single-binary-values.yaml $(PG) $(CERT) --set $$P.sslmode=prefer; \
 	refused "a made-up sslmode" "sslmode" $$T/single-binary-values.yaml $(PG) $(CERT) --set $$P.sslmode=yes; \
 	echo "  guards: no way to log in, a server that is not checked, an unknown sslmode"
+
+test-memory: ## goscape is told to stay under nine tenths of the memory limit
+	@set -e; for c in 2Gi=1843MiB 1536Mi=1382MiB 1.5Gi=1382MiB 2G=1716MiB 1073741824=921MiB; do \
+		helm template goscape-test $(CHART) --set singleBinary.resources.limits.memory=$${c%=*} \
+			| grep -A1 'name: GOMEMLIMIT' | grep -q "\"$${c#*=}\"" || { echo "$${c%=*} is not $${c#*=}"; exit 1; }; done; \
+	if helm template goscape-test $(CHART) --set singleBinary.resources.limits=null | grep -q GOMEMLIMIT; then echo "a limit without a limit"; exit 1; fi; \
+	if helm template goscape-test $(CHART) --set singleBinary.resources.limits.memory=900Mi | grep -q GOMEMLIMIT; then echo "a world that only cleans up"; exit 1; fi; \
+	helm template goscape-test $(CHART) --set deploymentMode=Management,management.resources.limits.memory=500Mi | grep -q '"450MiB"' || { echo "no limit without a world"; exit 1; }; \
+	[ "$$(helm template goscape-test $(CHART) --set 'singleBinary.extraEnv[0].name=GOMEMLIMIT,singleBinary.extraEnv[0].value=1GiB' | grep -c 'name: GOMEMLIMIT')" = 1 ] \
+		|| { echo "two memory limits"; exit 1; }
+	@echo "ok: memory"
 
 test-stopping: ## a pod gets the time its players' saves may take, and two worlds never overlap
 	@set -e; \

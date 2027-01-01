@@ -545,6 +545,62 @@ world:
 
 {{/* goscape.podTemplate — the pod template body (metadata + spec) shared by all workloads.
      Call with (dict "ctx" $ "workload" $w). */}}
+{{/* goscape.upProbe: how to ask whether the process is up */}}
+{{- define "goscape.upProbe" -}}
+{{- if .Values.admin.enabled -}}
+httpGet:
+  path: /healthz
+  port: admin
+{{- else -}}
+tcpSocket:
+  port: {{ ternary "login-grpc" "world-tcp" (eq .Values.deploymentMode "Management") }}
+{{- end -}}
+{{- end -}}
+
+{{/* goscape.memoryLimit: nine tenths of the container's memory limit, for GOMEMLIMIT.
+Go lets the heap double before it cleans up, and does not know the limit, so that the
+kernel would end a world that still had plenty to clean up (call with dict "ctx" .
+"workload" <map>). Empty without a limit, and when extraEnv sets the variable. Also for a
+world with less than 1Gi: what it always holds counts as 0.7Gi, although the kernel has
+given it less, and close to that Go would do nothing but clean up. */}}
+{{- define "goscape.memoryLimit" -}}
+{{- $set := false -}}
+{{- range .workload.extraEnv }}{{ if eq .name "GOMEMLIMIT" }}{{ $set = true }}{{ end }}{{ end -}}
+{{- $limit := dig "limits" "memory" "" .workload.resources | toString -}}
+{{- $least := ternary 0 1073741824 (eq .ctx.Values.deploymentMode "Management") | float64 -}}
+{{- $units := dict "" 1 "k" 1e3 "M" 1e6 "G" 1e9 "T" 1e12 "Ki" 1024 "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 -}}
+{{- $unit := regexFind "[A-Za-z]*$" $limit -}}
+{{- if and $limit (not $set) (hasKey $units $unit) -}}
+{{- $bytes := mulf (trimSuffix $unit $limit | float64) (get $units $unit) -}}
+{{- if ge $bytes $least -}}
+{{- printf "%dMiB" (divf (mulf $bytes 0.9) 1048576 | floor | int64) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* goscape.secretVersions: which version of each Secret the release reads at its start
+it has now. A change of one then restarts the pod at the next `helm upgrade`, as a
+change of a value does. It is the version and not a hash of what is in it, which would
+tell something about a short password to whoever may read pods. Empty where Helm does
+not ask the cluster (helm template), and for Secrets that are not there yet. The
+database's certificate is left out: goscape reads that one again by itself. */}}
+{{- define "goscape.secretVersions" -}}
+{{- $g := .Values.goscape -}}
+{{- $w := index .Values (dict "SingleBinary" "singleBinary" "Management" "management" "World" "world" | dig .Values.deploymentMode "") -}}
+{{- $names := list $g.internalGrpc.existingSecret -}}
+{{- if ne .Values.deploymentMode "Management" }}{{- $names = append $names $g.loginRsaKey.existingSecret }}{{- end -}}
+{{- if ne .Values.deploymentMode "World" -}}
+{{- if eq $g.database.backend "postgres" }}{{- $names = append $names $g.database.postgres.existingSecret }}{{- end -}}
+{{- if $g.account.enabled -}}
+{{- $names = concat $names (list $g.account.existingSecret $g.account.staffService.existingSecret $g.account.oidc.existingSecret) -}}
+{{- end -}}
+{{- end -}}
+{{- range $w.extraEnv }}{{- $names = append $names (dig "valueFrom" "secretKeyRef" "name" "" .) }}{{- end -}}
+{{- range $names | compact | uniq | sortAlpha -}}
+{{- with lookup "v1" "Secret" $.Release.Namespace . }}{{ .metadata.name }}={{ .metadata.resourceVersion }} {{ end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "goscape.podTemplate" -}}
 {{- $ctx := .ctx -}}
 {{- $w := .workload -}}
@@ -566,6 +622,9 @@ world:
 metadata:
   annotations:
     checksum/config: {{ include "goscape.config" $ctx | sha256sum }}
+    {{- with include "goscape.secretVersions" $ctx }}
+    checksum/secrets: {{ . | sha256sum }}
+    {{- end }}
     {{- with $w.podAnnotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -599,8 +658,13 @@ spec:
         {{- with $w.extraArgs }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- if or $pgPassword $acctSecret $staffSecret $internalSecret $w.extraEnv }}
+      {{- $memory := include "goscape.memoryLimit" . }}
+      {{- if or $pgPassword $acctSecret $staffSecret $internalSecret $memory $w.extraEnv }}
       env:
+        {{- with $memory }}
+        - name: GOMEMLIMIT
+          value: {{ . | quote }}
+        {{- end }}
         {{- if $internalSecret }}
         {{- /* Not optional: a missing key must stop the pod, never start it
                with the check silently off. */}}
@@ -717,6 +781,10 @@ spec:
         - name: admin
           containerPort: {{ $ctx.Values.admin.port }}
         {{- end }}
+      startupProbe:
+        {{- include "goscape.upProbe" $ctx | nindent 8 }}
+        periodSeconds: {{ $w.startupProbe.periodSeconds }}
+        failureThreshold: {{ $w.startupProbe.failureThreshold }}
       readinessProbe:
         {{- if $ctx.Values.admin.enabled }}
         {{- /* /readyz is the whole-process verdict: no shutdown in progress,
@@ -741,8 +809,8 @@ spec:
           path: /healthz
           port: ondemand-http
         {{- end }}
-        initialDelaySeconds: 10
-        periodSeconds: 10
+        periodSeconds: {{ $w.readinessProbe.periodSeconds }}
+        failureThreshold: {{ $w.readinessProbe.failureThreshold }}
       {{- if $w.livenessProbe.enabled }}
       livenessProbe:
         {{- if $ctx.Values.admin.enabled }}
@@ -750,17 +818,8 @@ spec:
                "the process is up" — a pod whose tick loop has stalled or whose
                cold cache is still loading is removed from endpoints by the
                readiness probe above and must NOT be restart-looped. */}}
-        httpGet:
-          path: /healthz
-          port: admin
-        {{- else if eq $mode "Management" }}
-        tcpSocket:
-          port: login-grpc
-        {{- else }}
-        tcpSocket:
-          port: world-tcp
         {{- end }}
-        initialDelaySeconds: {{ $w.livenessProbe.initialDelaySeconds }}
+        {{- include "goscape.upProbe" $ctx | nindent 8 }}
         periodSeconds: {{ $w.livenessProbe.periodSeconds }}
         failureThreshold: {{ $w.livenessProbe.failureThreshold }}
       {{- end }}
@@ -803,6 +862,9 @@ spec:
         - name: data
           mountPath: {{ $ctx.Values.goscape.dataPath }}
         {{- end }}
+        {{- with $w.extraVolumeMounts }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
   {{- with $w.nodeSelector }}
   nodeSelector:
     {{- toYaml . | nindent 4 }}
@@ -814,6 +876,13 @@ spec:
   {{- with $w.affinity }}
   affinity:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $w.topologySpreadConstraints }}
+  topologySpreadConstraints:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $w.priorityClassName }}
+  priorityClassName: {{ . | quote }}
   {{- end }}
   volumes:
     - name: config
@@ -864,8 +933,17 @@ spec:
                   path: tls.key
           {{- end }}
     {{- end }}
-    {{- if and (or (eq $mode "SingleBinary") (eq $mode "Management")) (not $ctx.Values.persistence.enabled) }}
+    {{- if or (eq $mode "SingleBinary") (eq $mode "Management") }}
+    {{- if not $ctx.Values.persistence.enabled }}
     - name: data
       emptyDir: {}
+    {{- else if $ctx.Values.persistence.existingClaim }}
+    - name: data
+      persistentVolumeClaim:
+        claimName: {{ $ctx.Values.persistence.existingClaim | quote }}
+    {{- end }}
+    {{- end }}
+    {{- with $w.extraVolumes }}
+    {{- toYaml . | nindent 4 }}
     {{- end }}
 {{- end -}}

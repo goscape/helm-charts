@@ -69,6 +69,10 @@ helm install goscape-world-2 goscape/goscape --set deploymentMode=World \
   --set goscape.friendsServerAddress=goscape-mgmt:2005
 ```
 
+Each release has one pod of the server, and `replicas` is 1 or 0. A world is a release of
+its own because two with the same number would log each other's players out and write over
+their saves.
+
 `goscape.node.id` is the number of the world as players see it. (The game itself counts
 from 10, so logs and events call World 1 node 10.)
 
@@ -262,6 +266,9 @@ gameService:
   enabled: true
   externalTrafficPolicy: Local   # keeps the players' addresses
 ```
+
+`gameService.loadBalancerClass` and `.loadBalancerSourceRanges` are the Service's own: which
+load balancer to use, and which networks may connect.
 
 The release's other Service has all its ports, without TLS. Leave its
 `service.type` at `ClusterIP`.
@@ -499,8 +506,25 @@ hours a day.
 
 Pods run as uid `65532` with a read-only root filesystem and all capabilities
 dropped; the ServiceAccount token is not mounted (goscape never talks to the
-Kubernetes API). The default memory limit is `2Gi` per workload (the world
-process fills to its GC ceiling at ~1.1–1.3Gi under load).
+Kubernetes API).
+
+### Storage, memory and placement
+
+The saves and the SQLite database of a `SingleBinary` or `Management` release are on a
+volume that the chart asks the cluster for (`persistence.size`, `.storageClass`). It is
+kept when the release is uninstalled, unless `persistence.retentionPolicy.whenDeleted` is
+`Delete`. To use a claim of your own, name it in `persistence.existingClaim`.
+
+The memory limit is `2Gi`. goscape fills what it is given before it cleans up, and is told
+to do so at nine tenths of the limit (`GOMEMLIMIT`, which the chart works out). Give a
+world `1Gi` at least: it always holds about 0.7Gi.
+
+`<mode>.extraVolumes` and `.extraVolumeMounts`, `.nodeSelector`, `.tolerations`,
+`.affinity`, `.topologySpreadConstraints` and `.priorityClassName` are a pod's own.
+
+**A Secret that changes** is noticed at the next `helm upgrade`, which restarts the pod
+that reads it, as a changed value does. Tools that only render the chart do not ask the
+cluster and do not see it: restart the pod yourself there.
 
 ### Probes
 
@@ -509,13 +533,14 @@ process fills to its GC ceiling at ~1.1–1.3Gi under load).
 
 | Probe | Endpoint | What it proves |
 | --- | --- | --- |
+| `startupProbe` | `httpGet /healthz` on `admin` | the process has started. The other two wait for it, 5 minutes at most. |
 | `livenessProbe` | `httpGet /healthz` on `admin` | the process is up. It checks nothing else, on purpose. |
 | `readinessProbe` | `httpGet /readyz` on `admin` | no shutdown in progress, every module `Running`, and — where a world runs — its tick loop ticked recently. |
 
 That split is load-bearing: a stalled tick loop or a slow cold-cache boot must
 take the pod out of Service endpoints (readiness) and must **not** restart-loop
-it (liveness). The timing is `<mode>.livenessProbe.initialDelaySeconds`,
-`periodSeconds` and `failureThreshold`.
+it (liveness). The timing of each is `<mode>.<probe>.periodSeconds`
+and `failureThreshold`.
 
 The ondemand port has a `/healthz` route of its own, which the chart does not use
 while the admin listener is on.

@@ -382,18 +382,23 @@ goscape:
 singleBinary:
   # -- 1, or 0 to stop it. Two would each have a database and saves of their own
   replicas: 1
+  # The server is told to stay under nine tenths of the memory limit (GOMEMLIMIT),
+  # unless extraEnv says something else.
   resources:
     requests:
       cpu: 500m
       memory: 1Gi
     limits:
-      # -- The world process fills to its GC ceiling at ~1.1-1.3Gi under load; 2Gi leaves headroom.
+      # -- 1Gi at least. A world under load takes 1.1 to 1.3Gi
       memory: 2Gi
   podAnnotations: {}
   podLabels: {}
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
+  # -- A PriorityClass of the cluster
+  priorityClassName: ""
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 65532
@@ -409,16 +414,30 @@ singleBinary:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
+  # Until this one succeeds the two below are not asked. A server that has to make its
+  # database or read a large volume may take its time: 5 minutes here.
+  startupProbe:
+    periodSeconds: 5
+    failureThreshold: 60
+  # Whether people are sent here (/readyz of the admin listener): every part runs, and
+  # the world's clock ticks
+  readinessProbe:
+    periodSeconds: 10
+    failureThreshold: 3
   # Whether the process is up (/healthz of the admin listener; without it, whether
   # the game's port is open, or the login service's in Management). It says nothing
   # of a world that is slow or still loading, which a restart would not help.
   livenessProbe:
     enabled: true
-    initialDelaySeconds: 60
     periodSeconds: 30
     failureThreshold: 3
+  # -- More environment variables, as a container's `env`
   extraEnv: []
+  # -- More command-line flags for goscape
   extraArgs: []
+  # -- More volumes, as a pod's `volumes`, and where to mount them
+  extraVolumes: []
+  extraVolumeMounts: []
 
 # Workload knobs for Management mode
 management:
@@ -437,6 +456,9 @@ management:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
+  # -- A PriorityClass of the cluster
+  priorityClassName: ""
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 65532
@@ -452,16 +474,30 @@ management:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
+  # Until this one succeeds the two below are not asked. A server that has to make its
+  # database or read a large volume may take its time: 5 minutes here.
+  startupProbe:
+    periodSeconds: 5
+    failureThreshold: 60
+  # Whether people are sent here (/readyz of the admin listener): every part runs, and
+  # it is not stopping
+  readinessProbe:
+    periodSeconds: 10
+    failureThreshold: 3
   # Whether the process is up (/healthz of the admin listener; without it, whether
   # the game's port is open, or the login service's in Management). It says nothing
   # of a world that is slow or still loading, which a restart would not help.
   livenessProbe:
     enabled: true
-    initialDelaySeconds: 60
     periodSeconds: 30
     failureThreshold: 3
+  # -- More environment variables, as a container's `env`
   extraEnv: []
+  # -- More command-line flags for goscape
   extraArgs: []
+  # -- More volumes, as a pod's `volumes`, and where to mount them
+  extraVolumes: []
+  extraVolumeMounts: []
 
 # Workload knobs for World mode
 world:
@@ -469,18 +505,23 @@ world:
   # other's players out and write over their saves. For another world, install
   # another release with a goscape.node.id of its own
   replicas: 1
+  # The server is told to stay under nine tenths of the memory limit (GOMEMLIMIT),
+  # unless extraEnv says something else.
   resources:
     requests:
       cpu: 500m
       memory: 1Gi
     limits:
-      # -- The world process fills to its GC ceiling at ~1.1-1.3Gi under load; 2Gi leaves headroom.
+      # -- 1Gi at least. A world under load takes 1.1 to 1.3Gi
       memory: 2Gi
   podAnnotations: {}
   podLabels: {}
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
+  # -- A PriorityClass of the cluster
+  priorityClassName: ""
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 65532
@@ -496,16 +537,30 @@ world:
     readOnlyRootFilesystem: true
     capabilities:
       drop: ["ALL"]
+  # Until this one succeeds the two below are not asked. A server that has to make its
+  # database or read a large volume may take its time: 5 minutes here.
+  startupProbe:
+    periodSeconds: 5
+    failureThreshold: 60
+  # Whether people are sent here (/readyz of the admin listener): every part runs, and
+  # the world's clock ticks
+  readinessProbe:
+    periodSeconds: 10
+    failureThreshold: 3
   # Whether the process is up (/healthz of the admin listener; without it, whether
   # the game's port is open, or the login service's in Management). It says nothing
   # of a world that is slow or still loading, which a restart would not help.
   livenessProbe:
     enabled: true
-    initialDelaySeconds: 60
     periodSeconds: 30
     failureThreshold: 3
+  # -- More environment variables, as a container's `env`
   extraEnv: []
+  # -- More command-line flags for goscape
   extraArgs: []
+  # -- More volumes, as a pod's `volumes`, and where to mount them
+  extraVolumes: []
+  extraVolumeMounts: []
 
 # The game's client for the browser (SingleBinary / World): a page that people play
 # on, from a small pod of its own. It is for the world of this release, so each
@@ -545,6 +600,9 @@ client:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
+  # -- A PriorityClass of the cluster
+  priorityClassName: ""
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 65532
@@ -557,14 +615,26 @@ client:
     capabilities:
       drop: ["ALL"]
 
-# Persistent storage (Management + SingleBinary)
+# The volume with the players' saves and the SQLite database (Management +
+# SingleBinary)
 persistence:
+  # -- Without it everything is gone with the pod
   enabled: true
+  # -- Name of a PersistentVolumeClaim of your own to use. Empty has one made, and the
+  # rest here is about that one
+  existingClaim: ""
   size: 5Gi
+  # -- Empty is the cluster's default
   storageClass: ""
   accessModes:
     - ReadWriteOnce
   annotations: {}
+  # What becomes of the volume: Retain or Delete
+  retentionPolicy:
+    # -- when the release is uninstalled
+    whenDeleted: Retain
+    # -- when replicas is set to 0
+    whenScaled: Retain
 
 service:
   # -- Service type for the primary Service of this release
@@ -583,6 +653,10 @@ gameService:
   port: 0
   # -- Local keeps the players' addresses; Cluster hides them behind the node's
   externalTrafficPolicy: Local
+  # -- Which load balancer to use, where the cluster has more than one
+  loadBalancerClass: ""
+  # -- The networks that may connect, as CIDRs. Empty is everybody
+  loadBalancerSourceRanges: []
   annotations: {}
 
 # How browsers and other people's software reach this release: Gateway API routes

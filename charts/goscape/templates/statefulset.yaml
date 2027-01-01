@@ -18,7 +18,9 @@ spec:
       {{- include "goscape.selectorLabels" . | nindent 6 }}
   template:
     {{- include "goscape.podTemplate" (dict "ctx" . "workload" $w) | nindent 4 }}
-  {{- if .Values.persistence.enabled }}
+  {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+  persistentVolumeClaimRetentionPolicy:
+    {{- toYaml .Values.persistence.retentionPolicy | nindent 4 }}
   volumeClaimTemplates:
     - metadata:
         name: data
