@@ -45,6 +45,9 @@ refused "otlp.endpoint is required" --set goscape.telemetry.enabled=true
 refused "needs the brokers" --set goscape.packetCapture.enabled=true
 refused /goscape/telemetry/kafka/brokers/0 --set 'goscape.telemetry.kafka.brokers[0]=kafka'
 
+# Mail from nobody.
+refused "smtp.from" --set goscape.account.enabled=true,goscape.account.publicUrl=https://a.example.test --set goscape.account.smtp.host=mail
+
 # A service of the portal without the portal.
 refused "needs goscape.account.enabled" --set goscape.account.staffService.existingSecret=s
 

@@ -63,6 +63,7 @@ data:
         host: mail.example.test
         password: '${GOSCAPE_ACCOUNT_SMTP_PASSWORD//'/''}'
         port: 587
+        tls: auto
         username: ""
       staff_token: '${GOSCAPE_ACCOUNT_STAFF_TOKEN//'/''}'
       trusted_proxies:
@@ -140,7 +141,6 @@ data:
       enable: true
       grpc_listen_address: 0.0.0.0
       grpc_listen_port: 2004
-      node_profile: main
       save_path: /var/lib/goscape/players
     ondemand:
       cache_path: /usr/share/goscape/pack

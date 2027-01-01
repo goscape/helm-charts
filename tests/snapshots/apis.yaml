@@ -111,9 +111,9 @@ data:
       session:
         cookie_domain: example.test
       smtp:
-        from: ""
         host: ""
         port: 587
+        tls: auto
         username: ""
       two_factor:
         admin_required: false
@@ -174,7 +174,6 @@ data:
       enable: true
       grpc_listen_address: 0.0.0.0
       grpc_listen_port: 2004
-      node_profile: main
       save_path: /var/lib/goscape/players
     ondemand:
       cache_path: /usr/share/goscape/pack

@@ -121,7 +121,8 @@ goscape:
     id: 1
     # -- Whether members content is available
     members: true
-    # -- Node profile name
+    # -- The profile whose saves and hiscores this world has (world.node_profile). Worlds
+    # with the same one share them
     profile: main
     # -- Engine debug mode (TS Environment.NODE_DEBUG), rendered into both
     # world.node_debug and ondemand.node_debug. It sends players extra debug
@@ -264,10 +265,14 @@ goscape:
       host: ""
       # -- SMTP relay port
       port: 587
-      # -- Envelope From address
+      # -- Who the mail is from, `no-reply@example.com` or
+      # `Example <no-reply@example.com>`. Required with a host.
       from: ""
       # -- SMTP username (an identifier; the password comes from existingSecret)
       username: ""
+      # -- `auto`: TLS from the start on port 465, and elsewhere STARTTLS where the relay
+      # offers it. `starttls`: no mail without it. `implicit`: TLS from the start on any port
+      tls: auto
     providers:
       discord:
         # -- Discord OAuth2 client id (the client secret comes from existingSecret)

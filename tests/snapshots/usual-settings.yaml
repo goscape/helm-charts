@@ -151,7 +151,6 @@ data:
       enable: true
       grpc_listen_address: 0.0.0.0
       grpc_listen_port: 2004
-      node_profile: main
       save_path: /var/lib/goscape/players
     ondemand:
       cache_path: /usr/share/goscape/pack
@@ -369,7 +368,10 @@ spec:
               cpu: 10m
               memory: 32Mi
       topologySpreadConstraints:
-        - maxSkew: 1
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: world
+          maxSkew: 1
           topologyKey: zone
           whenUnsatisfiable: DoNotSchedule
       priorityClassName: "low"
@@ -485,7 +487,10 @@ spec:
         - key: games
           operator: Exists
       topologySpreadConstraints:
-        - maxSkew: 1
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: goscape
+          maxSkew: 1
           topologyKey: zone
           whenUnsatisfiable: ScheduleAnyway
       priorityClassName: "high"

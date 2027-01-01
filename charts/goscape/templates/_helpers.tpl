@@ -269,7 +269,6 @@ login:
   grpc_listen_address: 0.0.0.0
   grpc_listen_port: {{ $g.ports.loginGRPC }}
   save_path: {{ printf "%s/players" $g.dataPath | quote }}
-  node_profile: {{ $g.node.profile | quote }}
 {{- if and $acct.gameLogin $stateful }}
   # Portal-password game login. auto_register must go off with it: the two are
   # a validation conflict, because accounts are created in the portal rather
@@ -397,8 +396,11 @@ account:
   smtp:
     host: {{ $acct.smtp.host | quote }}
     port: {{ $acct.smtp.port }}
-    from: {{ $acct.smtp.from | quote }}
+    {{- if $acct.smtp.host }}
+    from: {{ required "goscape.account.smtp.from says who the mail is from, and smtp.host needs it" $acct.smtp.from | quote }}
+    {{- end }}
     username: {{ $acct.smtp.username | quote }}
+    tls: {{ $acct.smtp.tls }}
     {{- if $acct.existingSecret }}
     password: "${GOSCAPE_ACCOUNT_SMTP_PASSWORD}"
     {{- end }}

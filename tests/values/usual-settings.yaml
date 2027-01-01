@@ -11,7 +11,7 @@ singleBinary:
   resources: {limits: {memory: 1536Mi}}
   nodeSelector: {disk: fast}
   tolerations: [{key: games, operator: Exists}]
-  topologySpreadConstraints: [{maxSkew: 1, topologyKey: zone, whenUnsatisfiable: ScheduleAnyway}]
+  topologySpreadConstraints: [{maxSkew: 1, topologyKey: zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: {matchLabels: {app.kubernetes.io/name: goscape}}}]
   priorityClassName: high
   extraEnv: [{name: TZ, value: Europe/Berlin}]
   extraArgs: ["--log.level=debug"]
@@ -21,7 +21,7 @@ client:
   enabled: true
   image: {version: v1.1.0}
   priorityClassName: low
-  topologySpreadConstraints: [{maxSkew: 1, topologyKey: zone, whenUnsatisfiable: DoNotSchedule}]
+  topologySpreadConstraints: [{maxSkew: 1, topologyKey: zone, whenUnsatisfiable: DoNotSchedule, labelSelector: {matchLabels: {app.kubernetes.io/component: world}}}]
 persistence: {existingClaim: my-saves}
 service: {annotations: {example.test/note: inside}}
 gameService:

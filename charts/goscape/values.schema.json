@@ -179,7 +179,8 @@
                 "host": {"type": "string"},
                 "port": {"$ref": "#/definitions/port"},
                 "from": {"type": "string"},
-                "username": {"type": "string"}
+                "username": {"type": "string"},
+                "tls": {"type": "string", "enum": ["auto", "starttls", "implicit"]}
               }
             },
             "providers": {
