@@ -461,6 +461,8 @@ world:
 {{- end -}}
 
 {{/* goscape.postgresDSN: where the database is, and how goscape logs in to it. The
+     password is not in it, since a URL has characters of its own: one with a
+     slash in it would name another host. goscape takes it from PGPASSWORD. The
      files are read again for each new connection, so a renewed certificate needs
      no restart. */}}
 {{- define "goscape.postgresDSN" -}}
@@ -472,18 +474,22 @@ world:
 {{- if and (or $pg.tls.caConfigMap $pg.tls.clientSecret) (has $pg.sslmode (list "disable" "allow" "prefer")) -}}
 {{- fail "goscape.database.postgres.tls requires sslmode verify-full (or verify-ca, require): any other goes on without TLS, or without a look at the server's certificate" -}}
 {{- end -}}
-{{- $user := $pg.user -}}
-{{- if $pg.existingSecret -}}{{- $user = printf "%s:${GOSCAPE_DB_PASSWORD}" $user -}}{{- end -}}
-{{- printf "postgres://%s@%s:%d/%s?sslmode=%s" $user $host (int $pg.port) $pg.database $pg.sslmode -}}
+{{- $user := urlquery $pg.user | replace "+" "%20" -}}
+{{- $database := urlquery $pg.database | replace "+" "%20" -}}
+{{- printf "postgres://%s@%s:%d/%s?sslmode=%s" $user $host (int $pg.port) $database $pg.sslmode -}}
 {{- if $pg.tls.caConfigMap -}}&sslrootcert=/etc/goscape-postgres/ca.crt{{- end -}}
 {{- if $pg.tls.clientSecret -}}&sslcert=/etc/goscape-postgres/tls.crt&sslkey=/etc/goscape-postgres/tls.key{{- end -}}
 {{- end -}}
 
-{{/* goscape.config — baseConfig with extraConfig deep-merged over it */}}
+{{/* goscape.config — baseConfig with extraConfig deep-merged over it. The server puts
+     the secrets into the text before it reads it as YAML, so each is in single
+     quotes here, and the expression doubles the one character that means
+     something between them. Any password will do then. */}}
 {{- define "goscape.config" -}}
 {{- $base := include "goscape.baseConfig" . | fromYaml -}}
 {{- $extra := deepCopy (.Values.goscape.extraConfig | default dict) -}}
-{{- mergeOverwrite $base $extra | toYaml -}}
+{{- $text := mergeOverwrite $base $extra | toYaml -}}
+{{- regexReplaceAll "(?m)(: |- )[$][{](GOSCAPE_[A-Z0-9_]+)[}]$" $text "${1}'$${${2}//'/''}'" -}}
 {{- end -}}
 
 {{/* goscape.podTemplate — the pod template body (metadata + spec) shared by all workloads.
@@ -553,7 +559,7 @@ spec:
               key: {{ $g.internalGrpc.secretKey }}
         {{- end }}
         {{- if $pgPassword }}
-        - name: GOSCAPE_DB_PASSWORD
+        - name: PGPASSWORD
           valueFrom:
             secretKeyRef:
               name: {{ $g.database.postgres.existingSecret }}

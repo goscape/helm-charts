@@ -13,14 +13,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 chmod 755 "$work"
 
-# What Kubernetes would take from Secrets.
+# What Kubernetes would take from Secrets. A password may have anything in it that
+# means something in YAML or in an address.
 openssl genrsa -out "$work/private.pem" 2048 2>/dev/null
 cp "$work/private.pem" "$work/signing-key.pem"
 cat >"$work/env" <<EOF
 GOSCAPE_INTERNAL_GRPC_TOKEN=$(openssl rand -hex 32)
-GOSCAPE_DB_PASSWORD=$(openssl rand -hex 16)
+PGPASSWORD=p@ss/w: #1 {it's} %zz "a%41" \\
 GOSCAPE_ACCOUNT_TWO_FACTOR_ENCRYPTION_KEY=$(openssl rand -base64 32)
-GOSCAPE_ACCOUNT_SMTP_PASSWORD=$(openssl rand -hex 16)
+GOSCAPE_ACCOUNT_SMTP_PASSWORD=p@ss/w: #1 {it's} %zz "a%41" \\
 GOSCAPE_ACCOUNT_DISCORD_CLIENT_SECRET=
 GOSCAPE_ACCOUNT_ADMIN_TOKEN=$(openssl rand -hex 32)
 GOSCAPE_ACCOUNT_OIDC_CLIENT_0=$(openssl rand -hex 32)

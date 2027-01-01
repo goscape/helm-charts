@@ -146,7 +146,7 @@ test-internal-grpc: ## the shared secret reaches the config and the environment 
 		echo "  $$mode: token in the config and in the environment"; \
 		out=$$(helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
 			$$addr --set goscape.internalGrpc.existingSecret=goscape-internal); \
-		echo "$$out" | grep -A1 '^ *internal_grpc:$$' | grep -q 'token: $${GOSCAPE_INTERNAL_GRPC_TOKEN}'; \
+		echo "$$out" | grep -A1 '^ *internal_grpc:$$' | grep -qF "token: '\$${GOSCAPE_INTERNAL_GRPC_TOKEN//'/''}'"; \
 		echo "$$out" | grep -A3 'name: GOSCAPE_INTERNAL_GRPC_TOKEN' | grep -q 'name: goscape-internal'; \
 		if echo "$$out" | grep -A5 'name: GOSCAPE_INTERNAL_GRPC_TOKEN' | grep -q 'optional: true'; then \
 			echo "    FAIL: $$mode marks the token optional, so a missing key would start the pod unprotected"; \
@@ -183,7 +183,7 @@ test-account: ## render the account-enabled chart variants, including the guard 
 		--set goscape.account.oidc.clients[0].redirectUris[0]=https://forum.example.test/cb"; \
 	out=$$(helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
 		$(ACCOUNT_ON) $$OIDC --set goscape.account.oidc.existingSecret=goscape-oidc); \
-	for want in 'secret: $${GOSCAPE_ACCOUNT_OIDC_CLIENT_0}' '/etc/goscape-oidc/signing-key.pem' 'key: client-forum' 'secretName: "goscape-oidc"'; do \
+	for want in "secret: '\$${GOSCAPE_ACCOUNT_OIDC_CLIENT_0//'/''}'" '/etc/goscape-oidc/signing-key.pem' 'key: client-forum' 'secretName: "goscape-oidc"'; do \
 		echo "$$out" | grep -qF "$$want" || { echo "    FAIL: no $$want"; exit 1; }; \
 	done; \
 	echo "  guard: OpenID Connect needs its Secret"; \
@@ -466,12 +466,12 @@ test-postgres: ## render the PostgreSQL variants, including the guard rails
 	hasnot() { ! echo "$$out" | grep -qF -- "$$1" || { echo "    FAIL: $$mode has $$1"; exit 1; }; }; \
 	for mode in single-binary management; do \
 		out="$$($$T/$$mode-values.yaml $(PG) --set $$P.existingSecret=pw)"; \
-		has 'dsn: postgres://goscape:$${GOSCAPE_DB_PASSWORD}@db:5432/goscape?sslmode=prefer'; has 'name: GOSCAPE_DB_PASSWORD'; hasnot goscape-postgres; \
+		has 'dsn: postgres://goscape@db:5432/goscape?sslmode=prefer'; has 'name: PGPASSWORD'; hasnot goscape-postgres; \
 		out="$$($$T/$$mode-values.yaml $(PG) $(CERT))"; \
 		has 'dsn: postgres://goscape@db:5432/goscape?sslmode=verify-full&sslrootcert=/etc/goscape-postgres/ca.crt&sslcert=/etc/goscape-postgres/tls.crt&sslkey=/etc/goscape-postgres/tls.key'; \
-		has 'mountPath: /etc/goscape-postgres'; has 'name: "db-client"'; hasnot GOSCAPE_DB_PASSWORD; \
+		has 'mountPath: /etc/goscape-postgres'; has 'name: "db-client"'; hasnot PGPASSWORD; \
 		out="$$($$T/$$mode-values.yaml $(PG) $(CERT) --set $$P.tls.clientSecret= --set $$P.existingSecret=pw)"; \
-		has 'goscape:$${GOSCAPE_DB_PASSWORD}@db:5432/goscape?sslmode=verify-full&sslrootcert=/etc/goscape-postgres/ca.crt'; hasnot sslcert=; \
+		has 'goscape@db:5432/goscape?sslmode=verify-full&sslrootcert=/etc/goscape-postgres/ca.crt'; hasnot sslcert=; \
 	done; echo "  a password, a certificate, and a password with the server checked"; \
 	mode=world; out="$$($$T/world-values.yaml --set goscape.loginServerAddress=m:1 --set goscape.friendsServerAddress=m:2 $(PG) $(CERT))"; \
 	hasnot goscape-postgres; hasnot postgres://; echo "  a world has nothing of it"; \

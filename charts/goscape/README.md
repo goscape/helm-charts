@@ -294,10 +294,7 @@ verification/reset link and the OAuth redirect URI.
 login at rest, and once secrets are stored with it, it has to stay).
 Only the keys you create are used — an absent key leaves the variable unset,
 which expands to the empty string, which is already each field's "feature off"
-value. **These values are substituted into `config.yaml` before it is parsed, so
-they must be plain scalars**: a value containing `: `, or leading `{`/`[`/`*`/`&`/
-`!`/`%`/`@`, will corrupt the file. Random hex or base64url tokens are safe. The
-same applies to the PostgreSQL password, which is substituted into the DSN.
+value. Any characters will do, also for the PostgreSQL password.
 
 **Other software can log people in with their portal account** (a forum, a wiki),
 through OpenID Connect. Put the key that signs the logins and each client's
@@ -558,8 +555,11 @@ that takes longer to stop than `goscape.terminationGracePeriodSeconds` (default
 via `<mode>.extraEnv`, using `secretKeyRef` for secrets rather than a literal
 value. (The portal's own secrets need none of that; see
 [Account portal](#account-portal).)
-Because expansion is unconditional, a literal `$` anywhere in `extraConfig`
-must be escaped as `$$` per `drone/envsubst` (used to expand the config).
+The value becomes a part of the YAML text, so one that may have characters with a
+meaning there belongs in quotes. Give the variable a name that begins with
+`GOSCAPE_` and use it as the whole value, and the chart puts them around it.
+Because expansion is unconditional, a literal `${` in `extraConfig` has to be
+written `$${`; a `$` before anything else stays as it is.
 
 `goscape.node.debug` is the engine's debug mode (one value, rendered into both
 `world.node_debug` and `ondemand.node_debug`, which the modules keep separately).
