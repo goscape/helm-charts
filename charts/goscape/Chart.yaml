@@ -4,7 +4,7 @@ description: A RuneScape game server in Go, with its browser client, account por
 type: application
 # The oldest that the checks are made with (Makefile, test-kubernetes).
 kubeVersion: ">=1.27.0-0"
-version: 0.6.1
+version: 0.7.0
 # The image that is installed unless image.tag says otherwise. Every game
 # revision has one of its own; the newest is the default.
 appVersion: rev291-v0.1.1
