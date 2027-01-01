@@ -82,12 +82,12 @@ forward
 tests/login.py probe right-one --stay 600 >/dev/null &
 player=$!
 sleep 5
-if saves | grep -q probe; then echo "FAIL: there is a save already, so this shows nothing" >&2; exit 1; fi
+if saves | tests/has.sh -q probe; then echo "FAIL: there is a save already, so this shows nothing" >&2; exit 1; fi
 kubectl delete pod goscape-0 >/dev/null # waits until it is gone
 kill "$player" "$forward" 2>/dev/null || true
 wait "$player" "$forward" 2>/dev/null || true
 kubectl rollout status statefulset/goscape --timeout 5m >/dev/null
-saves | grep -q '/probe[.]sav$' || { echo "FAIL: the player's save is gone" >&2; exit 1; }
+saves | tests/has.sh -q '/probe[.]sav$' || { echo "FAIL: the player's save is gone" >&2; exit 1; }
 forward
 expect 3 wrong-one # the account is the same one
 expect 2 right-one

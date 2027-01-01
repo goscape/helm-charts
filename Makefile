@@ -84,13 +84,13 @@ test-admin-pprof: ## the profiler is off unless asked for, in every deployment m
 		esac; \
 		echo "  $$mode: default render has no pprof"; \
 		if helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml $$addr \
-			| grep -q 'pprof'; then \
+			| tests/has.sh -q 'pprof'; then \
 			echo "    FAIL: $$mode default render mentions pprof"; \
 			exit 1; \
 		fi; \
 		echo "  $$mode: admin.pprof=true reaches the config"; \
 		helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
-			$$addr --set admin.pprof=true | grep -A2 '^ *admin:$$' | grep -q '^ *pprof: true$$'; \
+			$$addr --set admin.pprof=true | grep -A2 '^ *admin:$$' | tests/has.sh -q '^ *pprof: true$$'; \
 		echo "  $$mode: admin.pprof=true with the listener off is refused"; \
 		if helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
 			$$addr --set admin.pprof=true --set admin.enabled=false >/dev/null 2>&1; then \
@@ -111,10 +111,10 @@ test-production: ## production mode is on unless switched off, wherever a world 
 		esac; \
 		echo "  $$mode: default render runs in production mode"; \
 		helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml $$addr \
-			| grep -A12 '^ *world:$$' | grep -q '^ *node_production: true$$'; \
+			| grep -A12 '^ *world:$$' | tests/has.sh -q '^ *node_production: true$$'; \
 		echo "  $$mode: goscape.node.production=false reaches the config"; \
 		helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
-			$$addr --set goscape.node.production=false | grep -A12 '^ *world:$$' | grep -q '^ *node_production: false$$'; \
+			$$addr --set goscape.node.production=false | grep -A12 '^ *world:$$' | tests/has.sh -q '^ *node_production: false$$'; \
 	done
 
 # The probes hit the admin container port, which the NetworkPolicy deliberately
@@ -136,17 +136,17 @@ test-networkpolicy: ## the admin port stays out of the NetworkPolicy in every de
 		echo "  $$mode: no admin-port ingress rule"; \
 		np=$$(helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
 			$$addr --set networkPolicy.enabled=true -s templates/networkpolicy.yaml); \
-		echo "$$np" | grep -q 'kind: NetworkPolicy'; \
-		if echo "$$np" | grep -q 'port: $(ADMIN_PORT)'; then \
+		echo "$$np" | tests/has.sh -q 'kind: NetworkPolicy'; \
+		if echo "$$np" | tests/has.sh -q 'port: $(ADMIN_PORT)'; then \
 			echo "    FAIL: $$mode NetworkPolicy has an ingress rule for admin port $(ADMIN_PORT)"; \
 			exit 1; \
 		fi; \
 		echo "  $$mode: workload still probes the admin port"; \
 		wl=$$(helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
 			$$addr --set networkPolicy.enabled=true); \
-		echo "$$wl" | grep -q 'containerPort: $(ADMIN_PORT)'; \
-		echo "$$wl" | grep -A1 'path: /readyz' | grep -q 'port: admin'; \
-		echo "$$wl" | grep -A1 'path: /healthz' | grep -q 'port: admin'; \
+		echo "$$wl" | tests/has.sh -q 'containerPort: $(ADMIN_PORT)'; \
+		echo "$$wl" | grep -A1 'path: /readyz' | tests/has.sh -q 'port: admin'; \
+		echo "$$wl" | grep -A1 'path: /healthz' | tests/has.sh -q 'port: admin'; \
 	done
 
 # The shared secret between the services (internal_grpc.token) only works when
@@ -163,15 +163,15 @@ test-internal-grpc: ## the shared secret reaches the config and the environment 
 		echo "  $$mode: token in the config and in the environment"; \
 		out=$$(helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
 			$$addr --set goscape.internalGrpc.existingSecret=goscape-internal); \
-		echo "$$out" | grep -A1 '^ *internal_grpc:$$' | grep -qF "token: '\$${GOSCAPE_INTERNAL_GRPC_TOKEN//'/''}'"; \
-		echo "$$out" | grep -A3 'name: GOSCAPE_INTERNAL_GRPC_TOKEN' | grep -q 'name: goscape-internal'; \
-		if echo "$$out" | grep -A5 'name: GOSCAPE_INTERNAL_GRPC_TOKEN' | grep -q 'optional: true'; then \
+		echo "$$out" | grep -A1 '^ *internal_grpc:$$' | tests/has.sh -qF "token: '\$${GOSCAPE_INTERNAL_GRPC_TOKEN//'/''}'"; \
+		echo "$$out" | grep -A3 'name: GOSCAPE_INTERNAL_GRPC_TOKEN' | tests/has.sh -q 'name: goscape-internal'; \
+		if echo "$$out" | grep -A5 'name: GOSCAPE_INTERNAL_GRPC_TOKEN' | tests/has.sh -q 'optional: true'; then \
 			echo "    FAIL: $$mode marks the token optional, so a missing key would start the pod unprotected"; \
 			exit 1; \
 		fi; \
 		echo "  $$mode: default render has neither"; \
 		if helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml $$addr \
-			| grep -qi 'internal_grpc'; then \
+			| tests/has.sh -qi 'internal_grpc'; then \
 			echo "    FAIL: $$mode default render mentions internal_grpc"; \
 			exit 1; \
 		fi; \
@@ -188,20 +188,20 @@ test-account: ## render the account-enabled chart variants, including the guard 
 	@set -e; \
 	echo "  portal on SingleBinary"; \
 	helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
-		$(ACCOUNT_ON) | grep -q 'public_url: https://portal.example.test'; \
+		$(ACCOUNT_ON) | tests/has.sh -q 'public_url: https://portal.example.test'; \
 	echo "  portal reaches the pod's own friends service, to log characters out"; \
 	helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
-		$(ACCOUNT_ON) | grep -A1 'friends_server_addresses:' | grep -q '127.0.0.1:'; \
+		$(ACCOUNT_ON) | grep -A1 'friends_server_addresses:' | tests/has.sh -q '127.0.0.1:'; \
 	echo "  portal on Management, with portal-password game login"; \
 	helm template goscape-test $(CHART) -f $(CHART)/management-values.yaml \
-		$(ACCOUNT_ON) --set goscape.account.gameLogin=true | grep -q 'auth_mode: account'; \
+		$(ACCOUNT_ON) --set goscape.account.gameLogin=true | tests/has.sh -q 'auth_mode: account'; \
 	echo "  OpenID Connect clients, their secrets by reference and the signing key as a file"; \
 	OIDC="--set goscape.account.oidc.clients[0].id=forum --set goscape.account.oidc.clients[0].name=Forum \
 		--set goscape.account.oidc.clients[0].redirectUris[0]=https://forum.example.test/cb"; \
 	out=$$(helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
 		$(ACCOUNT_ON) $$OIDC --set goscape.account.oidc.existingSecret=goscape-oidc); \
 	for want in "secret: '\$${GOSCAPE_ACCOUNT_OIDC_CLIENT_0//'/''}'" '/etc/goscape-oidc/signing-key.pem' 'key: client-forum' 'secretName: "goscape-oidc"'; do \
-		echo "$$out" | grep -qF "$$want" || { echo "    FAIL: no $$want"; exit 1; }; \
+		echo "$$out" | tests/has.sh -qF "$$want" || { echo "    FAIL: no $$want"; exit 1; }; \
 	done; \
 	echo "  guard: OpenID Connect needs its Secret"; \
 	if helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
@@ -214,10 +214,10 @@ test-account: ## render the account-enabled chart variants, including the guard 
 	out=$$(helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
 		$(ACCOUNT_ON) $$STAFF --set goscape.internalGrpc.existingSecret=goscape-internal); \
 	for want in "staff_token: '\$${GOSCAPE_ACCOUNT_STAFF_TOKEN//'/''}'" 'name: goscape-staff' 'targetPort: account-grpc' '- podSelector: {}' '- port: 2006'; do \
-		echo "$$out" | grep -qF -- "$$want" || { echo "    FAIL: no $$want"; exit 1; }; \
+		echo "$$out" | tests/has.sh -qF -- "$$want" || { echo "    FAIL: no $$want"; exit 1; }; \
 	done; \
 	if helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
-		$(ACCOUNT_ON) --set networkPolicy.enabled=true | grep -qE 'targetPort: account-grpc|^ +(- )?port: 2006'; then \
+		$(ACCOUNT_ON) --set networkPolicy.enabled=true | tests/has.sh -qE 'targetPort: account-grpc|^ +(- )?port: 2006'; then \
 		echo "    FAIL: the portal's gRPC port can be reached without staff software"; exit 1; \
 	fi; \
 	echo "  guard: it needs goscape.internalGrpc, or passwords could be tried out on that port"; \
@@ -227,7 +227,7 @@ test-account: ## render the account-enabled chart variants, including the guard 
 	fi; \
 	echo "  default render still has no account block"; \
 	if helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
-		| grep -qE '^ +account:$$'; then \
+		| tests/has.sh -qE '^ +account:$$'; then \
 		echo "    FAIL: the default render carries an account: config block"; \
 		exit 1; \
 	fi; \
@@ -264,24 +264,24 @@ test-website: ## render the website variants, including the guard rails
 	@set -e; \
 	T="helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml"; \
 	echo "  website alone"; \
-	$$T $(WEBSITE_ON) | grep -q 'public_url: https://www.example.test'; \
+	$$T $(WEBSITE_ON) | tests/has.sh -q 'public_url: https://www.example.test'; \
 	echo "  with the portal: it sends people back, and the cookie covers both"; \
-	$$T $(WEBSITE_ON) $(PORTAL_ON) | grep -A1 'origins:' | grep -q 'https://www.example.test'; \
-	$$T $(WEBSITE_ON) $(PORTAL_ON) | grep -q 'cookie_domain: example.test'; \
-	$$T $(WEBSITE_ON) $(PORTAL_ON) | grep -q 'internal_url: http://127.0.0.1:8081'; \
+	$$T $(WEBSITE_ON) $(PORTAL_ON) | grep -A1 'origins:' | tests/has.sh -q 'https://www.example.test'; \
+	$$T $(WEBSITE_ON) $(PORTAL_ON) | tests/has.sh -q 'cookie_domain: example.test'; \
+	$$T $(WEBSITE_ON) $(PORTAL_ON) | tests/has.sh -q 'internal_url: http://127.0.0.1:8081'; \
 	echo "  on Management, with a route and a NetworkPolicy rule"; \
 	helm template goscape-test $(CHART) -f $(CHART)/management-values.yaml \
 		$(WEBSITE_ON) --set networkPolicy.enabled=true \
 		--set gateway.parentRefs[0].name=public --set gateway.routes.website.enabled=true \
-		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8084$$' | grep -qx 4; \
+		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8084$$' | tests/has.sh -qx 4; \
 	echo "  news are mounted, and a new item does not restart the pod"; \
 	one="$$($$T $(WEBSITE_ON) -s templates/statefulset.yaml)"; \
 	two="$$($$T $(WEBSITE_ON) --set 'goscape.website.news.2026-12-27-a\.md=# A' -s templates/statefulset.yaml)"; \
-	echo "$$one" | grep -q 'mountPath: /etc/goscape-news'; \
+	echo "$$one" | tests/has.sh -q 'mountPath: /etc/goscape-news'; \
 	[ "$$one" = "$$two" ] || { echo "    FAIL: a news item changes the pod template"; exit 1; }; \
-	$$T $(WEBSITE_ON) --set 'goscape.website.news.2026-12-27-a\.md=# A' -s templates/configmap.yaml | grep -q '2026-12-27-a.md: .# A'; \
+	$$T $(WEBSITE_ON) --set 'goscape.website.news.2026-12-27-a\.md=# A' -s templates/configmap.yaml | tests/has.sh -q '2026-12-27-a.md: .# A'; \
 	echo "  default render has no website"; \
-	if $$T | grep -q 'website'; then echo "    FAIL: the default render mentions the website"; exit 1; fi; \
+	if $$T | tests/has.sh -q 'website'; then echo "    FAIL: the default render mentions the website"; exit 1; fi; \
 	echo "  guards: public URL, cookie domain, World mode"; \
 	if $$T --set goscape.website.enabled=true >/dev/null 2>&1; then echo "    FAIL: no publicUrl"; exit 1; fi; \
 	if $$T $(WEBSITE_ON) $(PORTAL_ON) --set goscape.account.cookieDomain= >/dev/null 2>&1; then echo "    FAIL: no cookieDomain"; exit 1; fi; \
@@ -300,22 +300,22 @@ test-developer: ## render the developer portal variants, including the guard rai
 	@set -e; \
 	T="helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml"; \
 	echo "  alone beside the portal, and with the website: both are named to it"; \
-	$$T $(DEVELOPER_ON) $(PORTAL_ON) | grep -A1 'origins:' | grep -q 'https://developers.example.test'; \
-	$$T $(DEVELOPER_ON) $(PORTAL_ON) | grep -q 'cookie_domain: example.test'; \
-	$$T $(DEVELOPER_ON) $(PORTAL_ON) | grep -q 'public_url: https://developers.example.test'; \
+	$$T $(DEVELOPER_ON) $(PORTAL_ON) | grep -A1 'origins:' | tests/has.sh -q 'https://developers.example.test'; \
+	$$T $(DEVELOPER_ON) $(PORTAL_ON) | tests/has.sh -q 'cookie_domain: example.test'; \
+	$$T $(DEVELOPER_ON) $(PORTAL_ON) | tests/has.sh -q 'public_url: https://developers.example.test'; \
 	$$T $(DEVELOPER_ON) $(PORTAL_ON) --set goscape.website.enabled=true --set goscape.website.publicUrl=https://www.example.test \
-		| grep -A2 'origins:' | grep -c 'https://\(www\|developers\).example.test' | grep -qx 2; \
+		| grep -A2 'origins:' | grep -c 'https://\(www\|developers\).example.test' | tests/has.sh -qx 2; \
 	echo "  the hiscores API is offered when its address is given, and not otherwise"; \
 	$$T $(DEVELOPER_ON) $(PORTAL_ON) --set goscape.developer.apis.hiscores.url=https://api.example.test \
-		| grep -A4 ' apis:' | grep -c 'url: https://api.example.test\|approval: automatic\|per_minute: 600' | grep -qx 3; \
-	if $$T $(DEVELOPER_ON) $(PORTAL_ON) | grep -q ' apis:'; then echo "    FAIL: an API without an address"; exit 1; fi; \
+		| grep -A4 ' apis:' | grep -c 'url: https://api.example.test\|approval: automatic\|per_minute: 600' | tests/has.sh -qx 3; \
+	if $$T $(DEVELOPER_ON) $(PORTAL_ON) | tests/has.sh -q ' apis:'; then echo "    FAIL: an API without an address"; exit 1; fi; \
 	echo "  on Management, with a route and a NetworkPolicy rule"; \
 	helm template goscape-test $(CHART) -f $(CHART)/management-values.yaml \
 		$(DEVELOPER_ON) $(PORTAL_ON) --set networkPolicy.enabled=true \
 		--set gateway.parentRefs[0].name=public --set gateway.routes.developer.enabled=true \
-		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8085$$' | grep -qx 4; \
+		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8085$$' | tests/has.sh -qx 4; \
 	echo "  default render has no developer portal"; \
-	if $$T | grep -q 'developer'; then echo "    FAIL: the default render mentions the developer portal"; exit 1; fi; \
+	if $$T | tests/has.sh -q 'developer'; then echo "    FAIL: the default render mentions the developer portal"; exit 1; fi; \
 	echo "  guards: public URL, account portal, cookie domain, World mode"; \
 	if $$T $(PORTAL_ON) --set goscape.developer.enabled=true >/dev/null 2>&1; then echo "    FAIL: no publicUrl"; exit 1; fi; \
 	if $$T $(DEVELOPER_ON) >/dev/null 2>&1; then echo "    FAIL: no account portal"; exit 1; fi; \
@@ -343,31 +343,31 @@ test-routes: ## render the Gateway API routes and the game's own Service, includ
 	for m in ondemand account website developer hiscore feed playerdata; do ALL="$$ALL --set gateway.routes.$$m.enabled=true"; done; \
 	echo "  a route for each, on the host name of its address"; \
 	routes="$$($$T/single-binary-values.yaml $(EVERYTHING_ON) $(PARENT) $$ALL -s templates/httproutes.yaml)"; \
-	echo "$$routes" | grep -c '^kind: HTTPRoute$$' | grep -qx 7; \
+	echo "$$routes" | grep -c '^kind: HTTPRoute$$' | tests/has.sh -qx 7; \
 	for want in play:8080 account:8081 hiscores:8082 www:8084 developers:8085 feed:8086 players:8087; do \
-		echo "$$routes" | grep -A6 "^    - $${want%:*}.example.test$$" | grep -q "port: $${want#*:}$$" || { echo "    FAIL: no route for $$want"; exit 1; }; \
+		echo "$$routes" | grep -A6 "^    - $${want%:*}.example.test$$" | tests/has.sh -q "port: $${want#*:}$$" || { echo "    FAIL: no route for $$want"; exit 1; }; \
 	done; \
 	echo "  no limit on how long an answer takes, for the two that need it"; \
-	echo "$$routes" | grep -c 'request: 0s' | grep -qx 2; \
-	echo "$$routes" | grep -A25 'name: goscape-test-feed$$' | grep -q 'request: 0s'; \
+	echo "$$routes" | grep -c 'request: 0s' | tests/has.sh -qx 2; \
+	echo "$$routes" | grep -A25 'name: goscape-test-feed$$' | tests/has.sh -q 'request: 0s'; \
 	echo "  a route's own Gateway, host names and filters come before the shared ones"; \
 	own="$$($$T/single-binary-values.yaml $(PARENT) --set gateway.routes.hiscore.enabled=true \
 		--set 'gateway.routes.hiscore.hostnames={a.example.test,b.example.test}' --set gateway.routes.hiscore.parentRefs[0].name=inside \
 		--set gateway.routes.hiscore.filters[0].type=ExtensionRef -s templates/httproutes.yaml)"; \
-	echo "$$own" | grep -c 'name: inside\|[ab].example.test\|type: ExtensionRef' | grep -qx 4; \
-	if echo "$$own" | grep -q 'name: public'; then echo "    FAIL: the shared Gateway as well"; exit 1; fi; \
+	echo "$$own" | grep -c 'name: inside\|[ab].example.test\|type: ExtensionRef' | tests/has.sh -qx 4; \
+	if echo "$$own" | tests/has.sh -q 'name: public'; then echo "    FAIL: the shared Gateway as well"; exit 1; fi; \
 	echo "  the gateway's network reaches every module that goes by addresses"; \
 	$$T/single-binary-values.yaml $(EVERYTHING_ON) --set 'gateway.trustedProxies={10.42.0.0/16}' -s templates/configmap.yaml \
-		| grep -A1 'trusted_proxies:' | grep -c '10.42.0.0/16' | grep -qx 7; \
+		| grep -A1 'trusted_proxies:' | grep -c '10.42.0.0/16' | tests/has.sh -qx 7; \
 	echo "  on World, the client alone, with the game's own Service"; \
 	$$WORLD $(PARENT) --set gateway.routes.ondemand.enabled=true --set gateway.routes.ondemand.hostnames[0]=w1.example.test \
 		--set gameService.enabled=true --set gameService.port=443 \
-		| grep -c '^kind: HTTPRoute$$\|type: LoadBalancer\|externalTrafficPolicy: Local\|^      port: 443$$' | grep -qx 4; \
+		| grep -c '^kind: HTTPRoute$$\|type: LoadBalancer\|externalTrafficPolicy: Local\|^      port: 443$$' | tests/has.sh -qx 4; \
 	echo "  default render has none of it"; \
-	if $$T/single-binary-values.yaml | grep -q 'HTTPRoute\|trusted_proxies\|LoadBalancer'; then echo "    FAIL: the default render has a route"; exit 1; fi; \
+	if $$T/single-binary-values.yaml | tests/has.sh -q 'HTTPRoute\|trusted_proxies\|LoadBalancer'; then echo "    FAIL: the default render has a route"; exit 1; fi; \
 	refused() { why="$$1"; want="$$2"; shift 2; \
 		if out="$$("$$@" 2>&1)"; then echo "    FAIL: rendered with $$why"; exit 1; fi; \
-		echo "$$out" | grep -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
+		echo "$$out" | tests/has.sh -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
 	echo "  guards: no Gateway, no host name, an address with a path, a module that does not run, an unknown one"; \
 	refused "no Gateway" "gateway.parentRefs is required" $$T/single-binary-values.yaml --set gateway.routes.hiscore.enabled=true --set gateway.routes.hiscore.hostnames[0]=a.example.test; \
 	refused "no host name" "ondemand.hostnames is required" $$T/single-binary-values.yaml $(PARENT) --set gateway.routes.ondemand.enabled=true; \
@@ -380,7 +380,7 @@ test-routes: ## render the Gateway API routes and the game's own Service, includ
 	refused "the game's Service on Management" "has no world" $$T/management-values.yaml --set gameService.enabled=true; \
 	refused "a route to nobody knows what" "hiscores" $$T/single-binary-values.yaml $(PARENT) --set gateway.routes.hiscores.enabled=true; \
 	echo "  the origins of web pages reach the hiscores"; \
-	$$T/single-binary-values.yaml --set 'goscape.hiscore.corsOrigins={*}' | grep -A8 '^    hiscore:' | grep -A1 'cors_origins:' | grep -q "'\*'"
+	$$T/single-binary-values.yaml --set 'goscape.hiscore.corsOrigins={*}' | grep -A8 '^    hiscore:' | grep -A1 'cors_origins:' | tests/has.sh -q "'\*'"
 
 # The event feed is no use without the developer portal, where software gets the
 # right to read it.
@@ -394,21 +394,21 @@ test-feed: ## render the event feed variants, including the guard rails
 	@set -e; \
 	T="helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml"; \
 	echo "  the module runs, and is offered beside the hiscores or alone"; \
-	$$T $(FEED_ON) | grep -A4 '^    feed:' | grep -c 'enable: true\|http_listen_address: 0.0.0.0\|http_listen_port: 8086' | grep -qx 3; \
+	$$T $(FEED_ON) | grep -A4 '^    feed:' | grep -c 'enable: true\|http_listen_address: 0.0.0.0\|http_listen_port: 8086' | tests/has.sh -qx 3; \
 	$$T $(FEED_ON) --set goscape.developer.apis.feed.url=https://feed.example.test \
-		| grep -A4 ' apis:' | grep -c 'url: https://feed.example.test\|approval: review\|per_minute: 60$$' | grep -qx 3; \
+		| grep -A4 ' apis:' | grep -c 'url: https://feed.example.test\|approval: review\|per_minute: 60$$' | tests/has.sh -qx 3; \
 	$$T $(FEED_ON) --set goscape.developer.apis.feed.url=https://feed.example.test --set goscape.developer.apis.hiscores.url=https://api.example.test \
-		| grep -A9 ' apis:' | grep -c 'url: https://\(feed\|api\).example.test' | grep -qx 2; \
+		| grep -A9 ' apis:' | grep -c 'url: https://\(feed\|api\).example.test' | tests/has.sh -qx 2; \
 	echo "  on Management, with a route and a NetworkPolicy rule"; \
 	helm template goscape-test $(CHART) -f $(CHART)/management-values.yaml \
 		$(FEED_ON) --set networkPolicy.enabled=true \
 		--set gateway.parentRefs[0].name=public --set gateway.routes.feed.enabled=true --set gateway.routes.feed.hostnames[0]=feed.example.test \
-		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8086$$' | grep -qx 4; \
+		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8086$$' | tests/has.sh -qx 4; \
 	echo "  webhooks only when asked for"; \
-	$$T $(FEED_ON) --set goscape.feed.webhooks=true | grep -A7 '^    feed:' | grep -A1 '^      webhooks:' | grep -q '^        enable: true$$'; \
-	if $$T $(FEED_ON) | grep -q 'webhooks:'; then echo "    FAIL: webhooks without being asked for"; exit 1; fi; \
+	$$T $(FEED_ON) --set goscape.feed.webhooks=true | grep -A7 '^    feed:' | grep -A1 '^      webhooks:' | tests/has.sh -q '^        enable: true$$'; \
+	if $$T $(FEED_ON) | tests/has.sh -q 'webhooks:'; then echo "    FAIL: webhooks without being asked for"; exit 1; fi; \
 	echo "  default render has no feed"; \
-	if $$T | grep -q 'feed'; then echo "    FAIL: the default render mentions the event feed"; exit 1; fi; \
+	if $$T | tests/has.sh -q 'feed'; then echo "    FAIL: the default render mentions the event feed"; exit 1; fi; \
 	echo "  guard: developer portal"; \
 	if $$T --set goscape.feed.enabled=true >/dev/null 2>&1; then echo "    FAIL: no developer portal"; exit 1; fi
 
@@ -425,18 +425,18 @@ test-playerdata: ## render the player data API variants, including the guard rai
 	T="helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml"; \
 	echo "  the module runs, and is offered beside the others or alone"; \
 	$$T $(PLAYERDATA_ON) --set goscape.node.profile=beta | grep -A5 '^    playerdata:' \
-		| grep -c 'enable: true\|http_listen_address: 0.0.0.0\|http_listen_port: 8087\|profile: beta' | grep -qx 4; \
+		| grep -c 'enable: true\|http_listen_address: 0.0.0.0\|http_listen_port: 8087\|profile: beta' | tests/has.sh -qx 4; \
 	$$T $(PLAYERDATA_ON) --set goscape.developer.apis.playerdata.url=https://players.example.test \
-		| grep -A3 ' apis:' | grep -c 'playerdata:\|url: https://players.example.test\|per_minute: 120$$' | grep -qx 3; \
+		| grep -A3 ' apis:' | grep -c 'playerdata:\|url: https://players.example.test\|per_minute: 120$$' | tests/has.sh -qx 3; \
 	$$T $(PLAYERDATA_ON) --set goscape.developer.apis.playerdata.url=https://players.example.test --set goscape.developer.apis.hiscores.url=https://api.example.test \
-		| grep -A9 ' apis:' | grep -c 'url: https://\(players\|api\).example.test' | grep -qx 2; \
+		| grep -A9 ' apis:' | grep -c 'url: https://\(players\|api\).example.test' | tests/has.sh -qx 2; \
 	echo "  on Management, with a route and a NetworkPolicy rule"; \
 	helm template goscape-test $(CHART) -f $(CHART)/management-values.yaml \
 		$(PLAYERDATA_ON) --set networkPolicy.enabled=true \
 		--set gateway.parentRefs[0].name=public --set gateway.routes.playerdata.enabled=true --set gateway.routes.playerdata.hostnames[0]=players.example.test \
-		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8087$$' | grep -qx 4; \
+		| grep -c '^ *\(- port\|number\|port\|containerPort\): 8087$$' | tests/has.sh -qx 4; \
 	echo "  default render has no player data API"; \
-	if $$T | grep -q 'playerdata'; then echo "    FAIL: the default render mentions the player data API"; exit 1; fi; \
+	if $$T | tests/has.sh -q 'playerdata'; then echo "    FAIL: the default render mentions the player data API"; exit 1; fi; \
 	echo "  guard: developer portal"; \
 	if $$T --set goscape.playerdata.enabled=true >/dev/null 2>&1; then echo "    FAIL: no developer portal"; exit 1; fi
 
@@ -464,7 +464,7 @@ test-client: ## render the browser client variants, including the guard rails
 	echo "  the game goes to the server and the page to the client, on World too"; \
 	for t in "$$ONE" "$$WORLD"; do \
 		r="$$($$t $(CLIENT_ON) $(ROUTE_ON) -s templates/httproutes.yaml | tr -s ' \n' ' ')"; \
-		echo "$$r" | grep -q -- '- play.example.test rules:.* - matches: - headers: - name: Upgrade value: websocket backendRefs: - name: goscape-test port: 8080 .* - backendRefs: - name: goscape-test-client port: 8080' \
+		echo "$$r" | tests/has.sh -q -- '- play.example.test rules:.* - matches: - headers: - name: Upgrade value: websocket backendRefs: - name: goscape-test port: 8080 .* - backendRefs: - name: goscape-test-client port: 8080' \
 			|| { echo "    FAIL: $$r"; exit 1; }; \
 	done; \
 	echo "  World 1 is node 10, and the page is told of any other world"; \
@@ -476,10 +476,10 @@ test-client: ## render the browser client variants, including the guard rails
 	is "a free world" "$$(play --set goscape.node.members=false)" "https://play.example.test/?argv=-node-id+10+-world-type+free"; \
 	is "another address" "$$(play --set goscape.website.playUrl=https://other.example.test)" "https://other.example.test"; \
 	echo "  default render has no client"; \
-	if $$ONE | grep -q 'client-web\|goscape-test-client'; then echo "    FAIL: the default render has the client"; exit 1; fi; \
+	if $$ONE | tests/has.sh -q 'client-web\|goscape-test-client'; then echo "    FAIL: the default render has the client"; exit 1; fi; \
 	refused() { why="$$1"; want="$$2"; shift 2; \
 		if out="$$("$$@" 2>&1)"; then echo "    FAIL: rendered with $$why"; exit 1; fi; \
-		echo "$$out" | grep -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
+		echo "$$out" | tests/has.sh -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
 	echo "  guards: no world, an own login key, an unknown revision, a route to nothing, World 0"; \
 	refused "the client on Management" "no world to play in" $$T/management-values.yaml $(CLIENT_ON); \
 	refused "the published client and an own key" "loginRsaKey" $$ONE $(CLIENT_ON) --set goscape.loginRsaKey.existingSecret=key; \
@@ -495,8 +495,8 @@ test-postgres: PG := --set goscape.database.backend=postgres --set goscape.datab
 test-postgres: CERT := --set goscape.database.postgres.sslmode=verify-full --set goscape.database.postgres.tls.caConfigMap=ca --set goscape.database.postgres.tls.clientSecret=db-client
 test-postgres: ## render the PostgreSQL variants, including the guard rails
 	@set -e; T="helm template goscape-test $(CHART) -f $(CHART)"; P=goscape.database.postgres; \
-	has() { echo "$$out" | grep -qF -- "$$1" || { echo "    FAIL: $$mode has no $$1"; exit 1; }; }; \
-	hasnot() { ! echo "$$out" | grep -qF -- "$$1" || { echo "    FAIL: $$mode has $$1"; exit 1; }; }; \
+	has() { echo "$$out" | tests/has.sh -qF -- "$$1" || { echo "    FAIL: $$mode has no $$1"; exit 1; }; }; \
+	hasnot() { ! echo "$$out" | tests/has.sh -qF -- "$$1" || { echo "    FAIL: $$mode has $$1"; exit 1; }; }; \
 	for mode in single-binary management; do \
 		out="$$($$T/$$mode-values.yaml $(PG) --set $$P.existingSecret=pw)"; \
 		has 'dsn: postgres://goscape@db:5432/goscape?sslmode=prefer'; has 'name: PGPASSWORD'; hasnot goscape-postgres; \
@@ -510,7 +510,7 @@ test-postgres: ## render the PostgreSQL variants, including the guard rails
 	hasnot goscape-postgres; hasnot postgres://; echo "  a world has nothing of it"; \
 	refused() { why="$$1"; want="$$2"; shift 2; \
 		if out="$$("$$@" 2>&1)"; then echo "    FAIL: rendered with $$why"; exit 1; fi; \
-		echo "$$out" | grep -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
+		echo "$$out" | tests/has.sh -q -- "$$want" || { echo "    FAIL: $$why is refused with: $$out"; exit 1; }; }; \
 	refused "no way to log in" "existingSecret or" $$T/single-binary-values.yaml $(PG); \
 	refused "a certificate and no check of the server" "sslmode" $$T/single-binary-values.yaml $(PG) $(CERT) --set $$P.sslmode=prefer; \
 	refused "a made-up sslmode" "sslmode" $$T/single-binary-values.yaml $(PG) $(CERT) --set $$P.sslmode=yes; \
@@ -519,10 +519,10 @@ test-postgres: ## render the PostgreSQL variants, including the guard rails
 test-memory: ## goscape is told to stay under nine tenths of the memory limit
 	@set -e; for c in 2Gi=1843MiB 1536Mi=1382MiB 1.5Gi=1382MiB 2G=1716MiB 1073741824=921MiB; do \
 		helm template goscape-test $(CHART) --set singleBinary.resources.limits.memory=$${c%=*} \
-			| grep -A1 'name: GOMEMLIMIT' | grep -q "\"$${c#*=}\"" || { echo "$${c%=*} is not $${c#*=}"; exit 1; }; done; \
-	if helm template goscape-test $(CHART) --set singleBinary.resources.limits=null | grep -q GOMEMLIMIT; then echo "a limit without a limit"; exit 1; fi; \
-	if helm template goscape-test $(CHART) --set singleBinary.resources.limits.memory=900Mi | grep -q GOMEMLIMIT; then echo "a world that only cleans up"; exit 1; fi; \
-	helm template goscape-test $(CHART) --set deploymentMode=Management,management.resources.limits.memory=500Mi | grep -q '"450MiB"' || { echo "no limit without a world"; exit 1; }; \
+			| grep -A1 'name: GOMEMLIMIT' | tests/has.sh -q "\"$${c#*=}\"" || { echo "$${c%=*} is not $${c#*=}"; exit 1; }; done; \
+	if helm template goscape-test $(CHART) --set singleBinary.resources.limits=null | tests/has.sh -q GOMEMLIMIT; then echo "a limit without a limit"; exit 1; fi; \
+	if helm template goscape-test $(CHART) --set singleBinary.resources.limits.memory=900Mi | tests/has.sh -q GOMEMLIMIT; then echo "a world that only cleans up"; exit 1; fi; \
+	helm template goscape-test $(CHART) --set deploymentMode=Management,management.resources.limits.memory=500Mi | tests/has.sh -q '"450MiB"' || { echo "no limit without a world"; exit 1; }; \
 	[ "$$(helm template goscape-test $(CHART) --set 'singleBinary.extraEnv[0].name=GOMEMLIMIT,singleBinary.extraEnv[0].value=1GiB' | grep -c 'name: GOMEMLIMIT')" = 1 ] \
 		|| { echo "two memory limits"; exit 1; }
 	@echo "ok: memory"
@@ -533,9 +533,9 @@ test-stopping: ## a pod gets the time its players' saves may take, and two world
 		out=$$(helm template goscape-test $(CHART) -f $(CHART)/$$mode-values.yaml \
 			$$([ $$mode = world ] && echo "--set goscape.loginServerAddress=mgmt:2004 --set goscape.friendsServerAddress=mgmt:2005") \
 			--set goscape.shutdownSaveTimeout=1h2m --set goscape.shutdownDelay=15s); \
-		echo "$$out" | grep -q '^      terminationGracePeriodSeconds: 3765$$' || { echo "$$mode: no grace period"; exit 1; }; \
-		echo "$$out" | grep -q 'shutdown_save_timeout: 1h2m$$' || { echo "$$mode: no save timeout"; exit 1; }; \
-		if [ $$mode = world ]; then echo "$$out" | grep -q '^    type: Recreate$$' || { echo "a new world may start beside the old one"; exit 1; }; fi; \
+		echo "$$out" | tests/has.sh -q '^      terminationGracePeriodSeconds: 3765$$' || { echo "$$mode: no grace period"; exit 1; }; \
+		echo "$$out" | tests/has.sh -q 'shutdown_save_timeout: 1h2m$$' || { echo "$$mode: no save timeout"; exit 1; }; \
+		if [ $$mode = world ]; then echo "$$out" | tests/has.sh -q '^    type: Recreate$$' || { echo "a new world may start beside the old one"; exit 1; }; fi; \
 	done
 	@echo "ok: stopping"
 
