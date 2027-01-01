@@ -333,7 +333,8 @@ to an admin account that has not turned two-factor login on. Players can turn it
 on for themselves either way.
 
 Settings without a dedicated key — argon2 cost, session TTLs — go in
-`goscape.extraConfig` under `account:`.
+`goscape.extraConfig` under `account:`. Hashing a password takes 64 MiB, and the portal
+does four at a time, so leave it 256 MiB beside what the release needs otherwise.
 
 `goscape.account.gameLogin=true` additionally points game login at the portal:
 it sets `login.auth_mode: account`, dials AccountService over loopback, and
