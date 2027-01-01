@@ -1,5 +1,5 @@
 # Every module the chart knows, in one pod.
-image: {tag: rev291-v0.1.1}
+image: {tag: rev291-v0.2.0}
 gateway:
   trustedProxies: ["10.42.0.0/16"]
 admin:
@@ -8,7 +8,7 @@ client:
   enabled: true
   publicUrl: https://play.example.test
   image:
-    version: v1.1.0
+    version: v1.2.0
     repository: example/client-with-our-key # the published one does not know the key below
 goscape:
   shutdownDelay: 5s

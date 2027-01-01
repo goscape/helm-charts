@@ -1,6 +1,6 @@
 # A world that is not the first, with a login key of its own, for people who play in the
 # browser, and with files for another client.
-image: {tag: rev274-v0.1.1}
+image: {tag: rev274-v0.2.0}
 deploymentMode: World
 goscape:
   loginServerAddress: goscape-mgmt:2004
@@ -11,7 +11,7 @@ goscape:
 client:
   enabled: true
   publicUrl: https://world2.example.test
-  image: {repository: example/client-with-our-key, version: v1.1.0}
+  image: {repository: example/client-with-our-key, version: v1.2.0}
 gateway:
   parentRefs: [{name: public, namespace: gateways, sectionName: https}]
   trustedProxies: [10.42.0.0/16]

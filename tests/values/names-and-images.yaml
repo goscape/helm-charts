@@ -11,7 +11,7 @@ serviceAccount: {create: false, name: ours}
 client:
   enabled: true
   replicas: 2
-  image: {tag: rev291-v1.1.0, pullSecrets: [{name: registry}]}
+  image: {tag: rev291-v1.2.0, pullSecrets: [{name: registry}]}
 persistence: {enabled: false}
 service: {type: NodePort}
 gameService: {enabled: true, type: NodePort, externalTrafficPolicy: Cluster, loadBalancerClass: not/used}

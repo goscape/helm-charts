@@ -1,6 +1,6 @@
 # A copy of everything each night, to a volume the chart asks for, with nobody able to
 # talk to the pod that makes it.
-image: {tag: rev291-v0.1.1, pullSecrets: [{name: registry}]}
+image: {tag: rev291-v0.2.0, pullSecrets: [{name: registry}]}
 commonAnnotations: {example.test/owner: games}
 deploymentMode: SingleBinary
 singleBinary: {tolerations: [{key: games, operator: Exists}]}

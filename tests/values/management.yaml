@@ -1,5 +1,5 @@
 # What several worlds share, with nothing switched on.
-image: {tag: rev274-v0.1.1}
+image: {tag: rev274-v0.2.0}
 deploymentMode: Management
 networkPolicy: {enabled: true}
 podDisruptionBudget: {enabled: true}

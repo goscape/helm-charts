@@ -606,8 +606,8 @@ client:
     # -- Image repository
     repository: goscape/goscape-client-web
     # -- Release of the client. The tag is made of the server's revision and this,
-    # such as rev291-v1.1.0
-    version: v1.1.0
+    # such as rev291-v1.2.0
+    version: v1.2.0
     # -- Image tag, instead of that. It has to be of the server's revision.
     tag: ""
     # -- Image digest (sha256:...). When set, the image is pinned by digest and the

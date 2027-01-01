@@ -1,6 +1,6 @@
 # What charts usually let people set about a pod, its volume and its Service, and no
 # admin listener to probe.
-image: {tag: rev289-v0.1.1}
+image: {tag: rev289-v0.2.0}
 commonLabels: {team: games}
 commonAnnotations: {example.test/owner: games}
 admin: {enabled: false}
@@ -19,7 +19,7 @@ singleBinary:
   extraVolumeMounts: [{name: extra, mountPath: /extra}]
 client:
   enabled: true
-  image: {version: v1.1.0}
+  image: {version: v1.2.0}
   priorityClassName: low
   topologySpreadConstraints: [{maxSkew: 1, topologyKey: zone, whenUnsatisfiable: DoNotSchedule, labelSelector: {matchLabels: {app.kubernetes.io/component: world}}}]
 persistence: {existingClaim: my-saves}

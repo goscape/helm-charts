@@ -8,7 +8,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 spec:
@@ -72,7 +72,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 automountServiceAccountToken: false
@@ -86,7 +86,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 data:
@@ -215,7 +215,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 spec:
@@ -262,7 +262,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 spec:
@@ -289,7 +289,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 spec:
@@ -323,7 +323,7 @@ spec:
       terminationGracePeriodSeconds: 90
       containers:
         - name: goscape
-          image: ghcr.io/goscape/goscape:rev291-v0.1.1
+          image: ghcr.io/goscape/goscape:rev291-v0.2.0
           imagePullPolicy: IfNotPresent
           args:
             - "--config.file=/etc/goscape/config.yaml"
@@ -415,7 +415,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 spec:
@@ -438,7 +438,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
   annotations:
@@ -467,7 +467,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 spec:
@@ -496,7 +496,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
 spec:
@@ -520,7 +520,7 @@ metadata:
     helm.sh/chart: goscape-VERSION
     app.kubernetes.io/name: goscape
     app.kubernetes.io/instance: goscape-test
-    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/version: "rev291-v0.2.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/component: management
   annotations:

@@ -1,6 +1,6 @@
 # PostgreSQL with a password, and a user and a database with names that an address
 # would take for something else.
-image: {tag: rev274-v0.1.1}
+image: {tag: rev274-v0.2.0}
 deploymentMode: Management
 goscape:
   database:

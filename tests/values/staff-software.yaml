@@ -1,5 +1,5 @@
 # The service for staff software, which runs in another namespace.
-image: {tag: rev291-v0.1.1}
+image: {tag: rev291-v0.2.0}
 deploymentMode: Management
 goscape:
   internalGrpc: {existingSecret: goscape-internal, secretKey: shared}

@@ -1,5 +1,5 @@
 # The developer portal and all APIs, with routes that differ from one another.
-image: {tag: rev291-v0.1.1}
+image: {tag: rev291-v0.2.0}
 deploymentMode: Management
 goscape:
   account: {enabled: true, publicUrl: "https://account.example.test", cookieDomain: example.test}

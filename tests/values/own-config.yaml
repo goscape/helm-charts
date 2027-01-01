@@ -1,5 +1,5 @@
 # Settings of the server that the chart has no value for, a secret among them.
-image: {tag: rev291-v0.1.1}
+image: {tag: rev291-v0.2.0}
 goscape:
   logLevel: debug
   logFormat: text
