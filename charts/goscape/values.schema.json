@@ -194,7 +194,16 @@
               }
             },
             "existingSecret": {"type": "string"},
-            "gameLogin": {"type": "boolean"}
+            "gameLogin": {"type": "boolean"},
+            "staffService": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "existingSecret": {"type": "string"},
+                "secretKey": {"type": "string"},
+                "from": {"type": "array", "items": {"type": "object"}}
+              }
+            }
           }
         },
         "website": {

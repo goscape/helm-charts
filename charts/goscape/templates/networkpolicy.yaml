@@ -52,12 +52,22 @@ spec:
           protocol: TCP
     {{- end }}
     {{- if and .Values.goscape.account.enabled (or (eq .Values.deploymentMode "SingleBinary") (eq .Values.deploymentMode "Management")) }}
-    # Account portal. Browser-facing like the ondemand port, so it is open;
-    # the AccountService gRPC port needs no rule, because login reaches it
-    # from inside this same pod and same-pod traffic is not subject to policy.
+    # Account portal. Browser-facing like the ondemand port, so it is open.
+    # The login service reaches its gRPC port from inside this same pod, which
+    # needs no rule.
     - ports:
         - port: {{ .Values.goscape.ports.accountHTTP }}
           protocol: TCP
+    {{- with .Values.goscape.account.staffService }}
+    {{- if .existingSecret }}
+    # That port, for staff software.
+    - from:
+        {{- toYaml (.from | default (list (dict "podSelector" dict))) | nindent 8 }}
+      ports:
+        - port: {{ $.Values.goscape.ports.accountGRPC }}
+          protocol: TCP
+    {{- end }}
+    {{- end }}
     {{- end }}
     {{- if .Values.goscape.website.enabled }}
     # Game website, for browsers like the portal.

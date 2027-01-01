@@ -189,6 +189,9 @@ with members content, unless its address says otherwise. */}}
 {{- if and $web.enabled (not $stateful) -}}
 {{- fail "goscape.website.enabled requires deploymentMode SingleBinary or Management: the website reads the central database, which World mode does not render" -}}
 {{- end -}}
+{{- if and $acct.staffService.existingSecret (not $acct.enabled) -}}
+{{- fail "goscape.account.staffService needs goscape.account.enabled: the service is the portal's" -}}
+{{- end -}}
 {{- $dev := $g.developer -}}
 {{- if and $dev.enabled (not $stateful) -}}
 {{- fail "goscape.developer.enabled requires deploymentMode SingleBinary or Management: the developer portal is a client of the central database, which World mode does not render" -}}
@@ -408,6 +411,12 @@ account:
   {{- if $acct.existingSecret }}
   admin_token: "${GOSCAPE_ACCOUNT_ADMIN_TOKEN}"
   {{- end }}
+  {{- if $acct.staffService.existingSecret }}
+  {{- if not $g.internalGrpc.existingSecret }}
+  {{- fail "goscape.account.staffService needs goscape.internalGrpc.existingSecret: on the port that it opens, anybody could otherwise try out the passwords of characters" }}
+  {{- end }}
+  staff_token: "${GOSCAPE_ACCOUNT_STAFF_TOKEN}"
+  {{- end }}
 {{- end }}
 {{- if $web.enabled }}
 website:
@@ -547,6 +556,7 @@ world:
 {{- $acct := $g.account -}}
 {{- $acctActive := and $acct.enabled (or (eq $mode "SingleBinary") (eq $mode "Management")) -}}
 {{- $acctSecret := and $acctActive $acct.existingSecret -}}
+{{- $staffSecret := and $acctActive $acct.staffService.existingSecret -}}
 {{- $internalSecret := $g.internalGrpc.existingSecret -}}
 {{- $oidcActive := and $acctActive $acct.oidc.clients -}}
 {{- $oidcSecret := "" -}}
@@ -589,7 +599,7 @@ spec:
         {{- with $w.extraArgs }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- if or $pgPassword $acctSecret $internalSecret $w.extraEnv }}
+      {{- if or $pgPassword $acctSecret $staffSecret $internalSecret $w.extraEnv }}
       env:
         {{- if $internalSecret }}
         {{- /* Not optional: a missing key must stop the pod, never start it
@@ -636,6 +646,13 @@ spec:
               name: {{ $acct.existingSecret }}
               key: two-factor-encryption-key
               optional: true
+        {{- end }}
+        {{- if $staffSecret }}
+        - name: GOSCAPE_ACCOUNT_STAFF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ $staffSecret }}
+              key: {{ $acct.staffService.secretKey }}
         {{- end }}
         {{- if $oidcActive }}
         {{- /* Not optional: a client without its secret is a mistake, and the

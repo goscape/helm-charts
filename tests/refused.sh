@@ -40,6 +40,9 @@ refused /goscape/logLevel --set goscape.logLevel=verbose
 refused /goscape/shutdownDelay --set goscape.shutdownDelay=soon
 refused /goscape/website/news --set 'goscape.website.news.welcome\.md=# Welcome'
 
+# A service of the portal without the portal.
+refused "needs goscape.account.enabled" --set goscape.account.staffService.existingSecret=s
+
 # A second copy of the server, also for somebody who skips the schema.
 for skip in "" --skip-schema-validation; do
 	for w in singleBinary management; do

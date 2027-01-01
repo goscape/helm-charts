@@ -335,10 +335,29 @@ every player authenticates. Existing players' saves are unaffected, but the
 credentials they log in with change, so plan that switch with a maintenance
 window.
 
-The AccountService gRPC port is intentionally **not** on the Service: `login`
-reaches it over loopback inside the same pod in both stateful modes, so a
-Service port would widen a bearer-token-guarded admin surface with no in-cluster
-consumer. Use `kubectl port-forward` when running `goscape-cli account`.
+The portal's gRPC port (2006) is not on the Service: `login` is in the same pod, and
+for `goscape-cli account` there is `kubectl port-forward`.
+
+**Staff software of your own** is what it is put there for. It can look players and
+accounts up by that port and act on them: ban, mute, kick, rename, disable an account,
+send everybody a message. It has to show a key, which can do less than `admin-token`,
+and it says who did what and why, for the audit log. Give the key to nothing that does
+not make sure of who its users are:
+
+```yaml
+goscape:
+  internalGrpc:
+    existingSecret: goscape-internal     # needed, since the port answers the login service, too
+  account:
+    staffService:
+      existingSecret: goscape-staff      # its key "token"
+      from:                              # with networkPolicy.enabled; empty is this namespace
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: staff
+```
+
+What it is asked is in goscape's `proto/staff/staff.proto`.
 
 ### Game website
 

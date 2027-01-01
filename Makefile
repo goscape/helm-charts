@@ -192,6 +192,22 @@ test-account: ## render the account-enabled chart variants, including the guard 
 		echo "    FAIL: clients rendered without goscape.account.oidc.existingSecret"; \
 		exit 1; \
 	fi; \
+	echo "  staff software: its key, the port on the Service and in the NetworkPolicy"; \
+	STAFF="--set goscape.account.staffService.existingSecret=goscape-staff --set networkPolicy.enabled=true"; \
+	out=$$(helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
+		$(ACCOUNT_ON) $$STAFF --set goscape.internalGrpc.existingSecret=goscape-internal); \
+	for want in "staff_token: '\$${GOSCAPE_ACCOUNT_STAFF_TOKEN//'/''}'" 'name: goscape-staff' 'targetPort: account-grpc' '- podSelector: {}' '- port: 2006'; do \
+		echo "$$out" | grep -qF -- "$$want" || { echo "    FAIL: no $$want"; exit 1; }; \
+	done; \
+	if helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
+		$(ACCOUNT_ON) --set networkPolicy.enabled=true | grep -qE 'targetPort: account-grpc|^ +(- )?port: 2006'; then \
+		echo "    FAIL: the portal's gRPC port can be reached without staff software"; exit 1; \
+	fi; \
+	echo "  guard: it needs goscape.internalGrpc, or passwords could be tried out on that port"; \
+	if helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
+		$(ACCOUNT_ON) $$STAFF >/dev/null 2>&1; then \
+		echo "    FAIL: the service for staff software rendered without goscape.internalGrpc"; exit 1; \
+	fi; \
 	echo "  default render still has no account block"; \
 	if helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml \
 		| grep -qE '^ +account:$$'; then \

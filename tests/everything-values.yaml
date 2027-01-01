@@ -22,6 +22,8 @@ goscape:
     cookieDomain: example.test
     existingSecret: account
     gameLogin: true
+    staffService:
+      existingSecret: staff
     twoFactor:
       adminRequired: true
     smtp:

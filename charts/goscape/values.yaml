@@ -286,6 +286,20 @@ goscape:
     # charge, accounts are created there, not on first game login). Leave false
     # to keep the standalone login behaviour and run the portal alongside it.
     gameLogin: false
+    # Staff software of your own: a service (gRPC) by which it looks players and
+    # accounts up and acts on them (ban, mute, kick, rename, disable, a message to
+    # everybody). Not for players, and not for the gateway.
+    staffService:
+      # -- Name of an existing Secret with the key that this software has to show (32+
+      # characters, `openssl rand -hex 32`). It switches the service on and puts
+      # ports.accountGRPC on the release's Service. Needs goscape.internalGrpc, since
+      # that port also answers whether a character's password is right.
+      existingSecret: ""
+      # -- Key within existingSecret holding it
+      secretKey: token
+      # -- Who may reach the port with networkPolicy.enabled, as a NetworkPolicy's
+      # `from`. Empty is every pod in the release's namespace
+      from: []
   website:
     # -- Run the game website: news, hiscores, players online. SingleBinary or
     # Management, like the portal, since it reads the central database.

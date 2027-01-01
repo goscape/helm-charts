@@ -21,6 +21,7 @@ cat >"$work/env" <<EOF
 GOSCAPE_INTERNAL_GRPC_TOKEN=$(openssl rand -hex 32)
 PGPASSWORD=p@ss/w: #1 {it's} %zz "a%41" \\
 GOSCAPE_ACCOUNT_TWO_FACTOR_ENCRYPTION_KEY=$(openssl rand -base64 32)
+GOSCAPE_ACCOUNT_STAFF_TOKEN=$(openssl rand -hex 32)
 GOSCAPE_ACCOUNT_SMTP_PASSWORD=p@ss/w: #1 {it's} %zz "a%41" \\
 GOSCAPE_ACCOUNT_DISCORD_CLIENT_SECRET=
 GOSCAPE_ACCOUNT_ADMIN_TOKEN=$(openssl rand -hex 32)
