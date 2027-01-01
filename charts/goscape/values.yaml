@@ -665,6 +665,36 @@ persistence:
     # -- when replicas is set to 0
     whenScaled: Retain
 
+# A copy of the saves and the SQLite database every day, made while the game goes on
+# (Management + SingleBinary). See "Backup and restore" in the README, also for
+# PostgreSQL, whose database is not in it
+backup:
+  enabled: false
+  # -- When, as cron writes it
+  schedule: "30 4 * * *"
+  # -- The time zone of that, such as Europe/Berlin. Empty is the cluster's, most often UTC
+  timeZone: ""
+  # -- How many copies to keep
+  keep: 14
+  # The volume with the copies. Another storage than that of persistence also helps
+  # when a disk is lost
+  persistence:
+    # -- Name of a PersistentVolumeClaim of your own to use. Empty has one made, which is
+    # kept when the release is uninstalled
+    existingClaim: ""
+    size: 20Gi
+    # -- Empty is the cluster's default
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    annotations: {}
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 512Mi
+
 service:
   # -- Service type for the primary Service of this release
   type: ClusterIP

@@ -1,0 +1,123 @@
+{{- if .Values.backup.enabled -}}
+{{- $b := .Values.backup -}}
+{{- $g := .Values.goscape -}}
+{{- if eq .Values.deploymentMode "World" }}{{- fail "backup.enabled: a World release has nothing of the players; switch it on in the Management release, which has" }}{{- end -}}
+{{- if not .Values.persistence.enabled }}{{- fail "backup.enabled needs persistence.enabled: without a volume there is nothing that another pod could read" }}{{- end -}}
+{{- if and (not .Values.persistence.existingClaim) (has "ReadWriteOncePod" .Values.persistence.accessModes) }}{{- fail "backup.enabled: with persistence.accessModes ReadWriteOncePod no pod but the server's may read the volume; use ReadWriteOnce" }}{{- end -}}
+{{- $w := ternary .Values.management .Values.singleBinary (eq .Values.deploymentMode "Management") -}}
+{{- if not $b.persistence.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "goscape.backupName" . }}
+  labels:
+    {{- include "goscape.backupLabels" . | nindent 4 }}
+  {{- /* A backup that goes with the release is none. */}}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" (merge (dict "helm.sh/resource-policy" "keep") $b.persistence.annotations)) }}
+  {{- . | nindent 2 }}
+  {{- end }}
+spec:
+  accessModes:
+    {{- toYaml $b.persistence.accessModes | nindent 4 }}
+  {{- with $b.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $b.persistence.size }}
+---
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "goscape.backupName" . }}
+  labels:
+    {{- include "goscape.backupLabels" . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
+  {{- end }}
+spec:
+  schedule: {{ $b.schedule | quote }}
+  {{- with $b.timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "goscape.backupLabels" . | nindent 8 }}
+    spec:
+      backoffLimit: 2
+      # Also the end of one that waits for a server that is stopped.
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            {{- include "goscape.backupLabels" . | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "goscape.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.image.pullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $w.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # On the server's node: the volume can be used on one node at a time, and the
+          # two share SQLite's memory while the game goes on.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      {{- include "goscape.selectorLabels" . | nindent 22 }}
+          {{- with $w.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: backup
+              image: {{ include "goscape.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["/usr/bin/goscape-cli"]
+              args:
+                - backup
+                {{- if eq $g.database.backend "sqlite" }}
+                - {{ printf "--database=%s/goscape.db" $g.dataPath | quote }}
+                {{- end }}
+                - {{ printf "--saves-dir=%s/players" $g.dataPath | quote }}
+                - "--out-dir=/backup"
+                - "--keep={{ int $b.keep }}"
+              {{- with $w.containerSecurityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with $b.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              volumeMounts:
+                # Not read-only: whoever reads a SQLite database that is in use writes
+                # down what they are reading.
+                - name: data
+                  mountPath: {{ $g.dataPath }}
+                - name: backup
+                  mountPath: /backup
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: {{ .Values.persistence.existingClaim | default (printf "data-%s-0" (include "goscape.fullname" .)) | quote }}
+            - name: backup
+              persistentVolumeClaim:
+                claimName: {{ $b.persistence.existingClaim | default (include "goscape.backupName" .) | quote }}
+            - name: tmp
+              emptyDir: {}
+{{- end }}

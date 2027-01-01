@@ -1,0 +1,12 @@
+# A copy of everything each night, to a volume the chart asks for, with nobody able to
+# talk to the pod that makes it.
+image: {tag: rev291-v0.1.1, pullSecrets: [{name: registry}]}
+commonAnnotations: {example.test/owner: games}
+deploymentMode: SingleBinary
+singleBinary: {tolerations: [{key: games, operator: Exists}]}
+backup:
+  enabled: true
+  timeZone: Europe/Berlin
+  keep: 30
+  persistence: {storageClass: nfs, annotations: {example.test/note: copies}}
+networkPolicy: {enabled: true}

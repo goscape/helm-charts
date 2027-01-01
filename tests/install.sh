@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install.sh: install the chart in a cluster of its own, and see that it runs.
 #
-# Needs kind, helm, kubectl and Python. It makes a cluster and deletes it again, and
+# Needs kind, helm, kubectl, jq and Python. It makes a cluster and deletes it again, and
 # talks to that one alone: whatever cluster you work with is not touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -94,8 +94,38 @@ expect 2 right-one
 kill "$forward"
 
 echo "== an upgrade"
-helm upgrade goscape "$chart" "${small[@]}" --set client.enabled=true --set goscape.logLevel=debug --wait --timeout 5m >/dev/null
+backup=(--set backup.enabled=true --set backup.persistence.size=100Mi)
+helm upgrade goscape "$chart" "${small[@]}" --set client.enabled=true --set goscape.logLevel=debug "${backup[@]}" --wait --timeout 5m >/dev/null
 helm test goscape >/dev/null
+
+# As the README says to do it. What is restored has to be there after something else was.
+echo "== a backup, and back to it"
+job() { kubectl wait "job/$1" --for=condition=complete --timeout 3m >/dev/null || { kubectl logs "job/$1" >&2; exit 1; }; }
+kubectl create job backup-now --from=cronjob/goscape-backup >/dev/null
+job backup-now
+copy=$(kubectl logs job/backup-now | grep -oE '/backup/[0-9]{8}T[0-9]{6}Z' | tail -1)
+[ -n "$copy" ] || { echo "FAIL: the backup does not say what it is called" >&2; exit 1; }
+forward
+tests/login.py later any-one >/dev/null
+expect 3 wrong-one
+kill "$forward"
+kubectl scale statefulset goscape --replicas=0 >/dev/null
+kubectl wait pod/goscape-0 --for=delete --timeout=5m >/dev/null
+saves | tests/has.sh -q '/later[.]sav$' || { echo "FAIL: nothing has happened since the backup, so this shows nothing" >&2; exit 1; }
+kubectl create job restore --from=cronjob/goscape-backup --dry-run=client -o json |
+	jq --arg from "$copy" 'del(.spec.template.spec.affinity) |
+		.spec.template.spec.containers[0].args |=
+			["restore", "--from-dir=" + $from] + map(select(test("^--(database|saves-dir)=")))' |
+	kubectl create -f - >/dev/null
+job restore
+restored=$(saves)
+tests/has.sh -q '/probe[.]sav$' <<<"$restored" || { echo "FAIL: the save is not there after the restore" >&2; exit 1; }
+if tests/has.sh -q '/later[.]sav$' <<<"$restored"; then echo "FAIL: a save from after the backup is still there" >&2; exit 1; fi
+kubectl scale statefulset goscape --replicas=1 >/dev/null
+kubectl rollout status statefulset/goscape --timeout 5m >/dev/null
+forward
+expect 2 right-one
+kill "$forward"
 
 # A Secret that changes restarts what reads it at the next upgrade, and only then.
 echo "== a Secret that changes"

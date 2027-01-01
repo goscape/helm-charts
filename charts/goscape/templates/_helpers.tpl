@@ -176,6 +176,29 @@ with members content, unless its address says otherwise. */}}
 {{- end -}}
 {{- end -}}
 
+{{/* The backup's pods have names and labels of their own for the same reason. */}}
+{{- define "goscape.backupName" -}}
+{{- printf "%s-backup" (include "goscape.fullname" . | trunc 45 | trimSuffix "-") -}}
+{{- end -}}
+
+{{- define "goscape.backupSelectorLabels" -}}
+app.kubernetes.io/name: {{ printf "%s-backup" (include "goscape.name" . | trunc 56 | trimSuffix "-") }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "goscape.backupLabels" -}}
+helm.sh/chart: {{ include "goscape.chart" . }}
+{{ include "goscape.backupSelectorLabels" . }}
+{{- with include "goscape.version" (include "goscape.image" .) }}
+{{ . }}
+{{- end }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/component: backup
+{{- with .Values.commonLabels }}
+{{ toYaml . }}
+{{- end }}
+{{- end -}}
+
 {{/* goscape.baseConfig — the generated config.yaml before extraConfig merge */}}
 {{- define "goscape.baseConfig" -}}
 {{- $mode := .Values.deploymentMode -}}

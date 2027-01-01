@@ -500,6 +500,35 @@
         }
       }
     },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "schedule": {
+          "type": "string",
+          "pattern": "^(@[a-z]+|\\S+( +\\S+){4})$",
+          "description": "Five fields, as cron writes them"
+        },
+        "timeZone": {"type": "string"},
+        "keep": {"type": "integer", "minimum": 1},
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingClaim": {"type": "string"},
+            "size": {"$ref": "#/definitions/quantity"},
+            "storageClass": {"type": "string"},
+            "accessModes": {
+              "type": "array",
+              "items": {"type": "string", "enum": ["ReadWriteOnce", "ReadWriteMany", "ReadWriteOncePod"]}
+            },
+            "annotations": {"type": "object", "additionalProperties": {"type": "string"}}
+          }
+        },
+        "resources": {"type": "object"}
+      }
+    },
     "service": {
       "type": "object",
       "additionalProperties": false,

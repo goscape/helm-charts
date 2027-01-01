@@ -93,4 +93,24 @@ spec:
         - port: {{ .Values.goscape.ports.playerdataHTTP }}
           protocol: TCP
     {{- end }}
+{{- if .Values.backup.enabled }}
+---
+# The backup talks to nobody.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "goscape.backupName" . }}
+  labels:
+    {{- include "goscape.backupLabels" . | nindent 4 }}
+  {{- with include "goscape.annotations" (dict "ctx" . "own" dict) }}
+  {{- . | nindent 2 }}
+  {{- end }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "goscape.backupSelectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+{{- end }}
 {{- end }}

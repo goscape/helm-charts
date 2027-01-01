@@ -51,6 +51,13 @@ refused "smtp.from" --set goscape.account.enabled=true,goscape.account.publicUrl
 # A service of the portal without the portal.
 refused "needs goscape.account.enabled" --set goscape.account.staffService.existingSecret=s
 
+# A backup of nothing, of what is gone with the pod, and of what no other pod may read.
+refused "nothing of the players" "${world[@]}" --set backup.enabled=true
+refused "needs persistence.enabled" --set backup.enabled=true,persistence.enabled=false
+refused "ReadWriteOncePod no pod" --set backup.enabled=true --set 'persistence.accessModes={ReadWriteOncePod}'
+refused /backup/schedule --set backup.schedule=daily
+refused /backup/keep --set backup.keep=0
+
 # A second copy of the server, also for somebody who skips the schema.
 for skip in "" --skip-schema-validation; do
 	for w in singleBinary management; do

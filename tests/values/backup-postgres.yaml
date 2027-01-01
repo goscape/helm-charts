@@ -1,0 +1,11 @@
+# The saves alone, from a volume of somebody's own to another one: PostgreSQL has its own
+# way to be backed up.
+image: {tag: rev291-v0.1.1}
+deploymentMode: Management
+goscape:
+  database: {backend: postgres, postgres: {host: db, existingSecret: goscape-postgres}}
+persistence: {existingClaim: my-saves}
+backup:
+  enabled: true
+  schedule: "@daily"
+  persistence: {existingClaim: my-copies}

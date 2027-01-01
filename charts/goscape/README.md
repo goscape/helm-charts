@@ -550,6 +550,62 @@ world `1Gi` at least: it always holds about 0.7Gi.
 that reads it, as a changed value does. Tools that only render the chart do not ask the
 cluster and do not see it: restart the pod yourself there.
 
+### Backup and restore
+
+What the players have done is in two places: the save of each character, which is a file
+on the release's volume, and the database, which has the accounts, friends, bans and
+hiscores. They belong together, so back up both, and put both back.
+
+With SQLite, the default, both are on the volume, and the chart can copy them every night
+while the game goes on:
+
+```yaml
+backup:
+  enabled: true
+  schedule: "30 4 * * *"
+  timeZone: Europe/Berlin
+  keep: 14
+  persistence:
+    storageClass: another-storage   # so that a lost disk does not take the copies along
+```
+
+The copies go to a volume of their own, which stays when the release is uninstalled. Each
+is a folder that is called by its time. Copy them out of the cluster from time to time as
+well. A release in the `World` mode has nothing to back up; switch this on in the
+`Management` release.
+
+Make a copy right now, for example before an upgrade, and see what it is called:
+
+```bash
+kubectl create job backup-now --from=cronjob/goscape-backup
+kubectl wait job/backup-now --for=condition=complete --timeout=10m
+kubectl logs job/backup-now
+```
+
+**To put one back**, stop the server, because it would write over what you restore, and
+start it again afterwards. What has happened in the game since the copy is lost. The
+command makes a job out of the one that makes the copies (it needs `jq`):
+
+```bash
+kubectl scale statefulset goscape --replicas=0
+kubectl wait pod/goscape-0 --for=delete --timeout=5m
+kubectl create job restore --from=cronjob/goscape-backup --dry-run=client -o json |
+  jq --arg from /backup/20270101T043000Z 'del(.spec.template.spec.affinity) |
+    .spec.template.spec.containers[0].args |=
+      ["restore", "--from-dir=" + $from] + map(select(test("^--(database|saves-dir)=")))' |
+  kubectl create -f -
+kubectl wait job/restore --for=condition=complete --timeout=10m
+kubectl scale statefulset goscape --replicas=1
+```
+
+**With PostgreSQL** the job copies the saves only. Back the database up with its own
+tools, such as `pg_dump --format=custom`, shortly before the job's time: a save without an
+account does nothing, and an account without its save begins anew. To restore, stop the
+server, `pg_restore --clean` the database, put the saves back as above and start it again.
+
+If you would rather take snapshots of the volume, one snapshot of it has both, with SQLite:
+it is as if the machine had lost its power at that moment, which the database gets over.
+
 ### Probes
 
 `admin.enabled` (default `true`) runs goscape's admin listener on
