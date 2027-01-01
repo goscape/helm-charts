@@ -46,6 +46,9 @@ chmod -R a+rX "$work"
 
 bad=0
 for image in "$@"; do
+	# :rev291 and the like move with each release. An image made here cannot be
+	# fetched, and is taken as it is.
+	"$tool" pull -q "$image" >/dev/null 2>&1 || true
 	refused=
 	for name in "${names[@]}"; do
 		if ! out=$("$tool" run --rm --env-file "$work/env" \
