@@ -40,6 +40,11 @@ refused /goscape/logLevel --set goscape.logLevel=verbose
 refused /goscape/shutdownDelay --set goscape.shutdownDelay=soon
 refused /goscape/website/news --set 'goscape.website.news.welcome\.md=# Welcome'
 
+# A collector nobody named, brokers nobody named, and an address that is none.
+refused "otlp.endpoint is required" --set goscape.telemetry.enabled=true
+refused "needs the brokers" --set goscape.packetCapture.enabled=true
+refused /goscape/telemetry/kafka/brokers/0 --set 'goscape.telemetry.kafka.brokers[0]=kafka'
+
 # A service of the portal without the portal.
 refused "needs goscape.account.enabled" --set goscape.account.staffService.existingSecret=s
 

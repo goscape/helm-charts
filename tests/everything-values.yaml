@@ -54,3 +54,9 @@ goscape:
     webhooks: true
   playerdata:
     enabled: true
+  telemetry:
+    enabled: true
+    otlp: {endpoint: "collector.example.test:4317"}
+    kafka: {brokers: ["kafka.example.test:9092"]}
+  packetCapture:
+    enabled: true

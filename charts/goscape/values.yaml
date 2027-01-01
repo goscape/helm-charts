@@ -377,6 +377,30 @@ goscape:
     # kept for a year, hour by hour. Requires goscape.developer.enabled; offer it
     # there with goscape.developer.apis.playerdata.url.
     enabled: false
+  # What the server tells about itself, for your own monitoring and records.
+  telemetry:
+    # -- Send metrics, traces and the log to an OpenTelemetry collector (sets
+    # telemetry.enabled)
+    enabled: false
+    otlp:
+      # -- The collector's gRPC address, as host:port. Required when enabled
+      endpoint: ""
+      # -- Connect to it without TLS
+      insecure: true
+      # -- Which part of the traces to send, from 0 to 1
+      sampleRatio: 0.01
+    kafka:
+      # -- Also send a record of what happens in the game (logins, trades, chat) to
+      # Kafka, or what speaks its protocol. The brokers, as [host:port]. Empty sends none
+      brokers: []
+  # Record every packet between the players' clients and the world, to play a session
+  # back. It holds all that they type, and is much: for finding something out, not for
+  # leaving on (SingleBinary / World).
+  packetCapture:
+    # -- Send the packets to Kafka (sets packetcapture.enabled)
+    enabled: false
+    # -- The brokers, as [host:port]. Empty is those of telemetry.kafka
+    brokers: []
 
 # Workload knobs for SingleBinary mode
 singleBinary:

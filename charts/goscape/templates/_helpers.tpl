@@ -477,6 +477,29 @@ developer:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end }}
+{{- with $g.telemetry }}
+{{- if .enabled }}
+telemetry:
+  enabled: true
+  otlp:
+    endpoint: {{ required "goscape.telemetry.otlp.endpoint is required with goscape.telemetry.enabled: the address of the collector" .otlp.endpoint | quote }}
+    insecure: {{ .otlp.insecure }}
+    sample_ratio: {{ .otlp.sampleRatio }}
+  {{- with .kafka.brokers }}
+  kafka:
+    brokers:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- if and $g.packetCapture.enabled (ne $mode "Management") }}
+packetcapture:
+  enabled: true
+  kafka:
+    brokers:
+      {{- $none := "goscape.packetCapture needs the brokers to send to, in goscape.packetCapture.brokers or goscape.telemetry.kafka.brokers" }}
+      {{- required $none ($g.packetCapture.brokers | default $g.telemetry.kafka.brokers | default nil) | toYaml | nindent 6 }}
+{{- end }}
 world:
   enable: {{ or (eq $mode "SingleBinary") (eq $mode "World") }}
   tcp_listen_network: tcp

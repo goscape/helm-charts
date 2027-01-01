@@ -502,6 +502,28 @@ row in the central database for each hour and skill in which a player gained
 something: about 2,200 in a year for somebody who trains three skills for two
 hours a day.
 
+### Metrics, traces and records
+
+`goscape.telemetry.enabled=true` sends metrics (players online, how long a tick of the
+world's clock takes, requests to the APIs), traces and the log to an OpenTelemetry
+collector:
+
+```yaml
+goscape:
+  telemetry:
+    enabled: true
+    otlp:
+      endpoint: otel-collector.monitoring:4317
+    kafka:
+      brokers: ["kafka.data:9092"]    # only for the records below
+```
+
+With `kafka.brokers` goscape also writes down what happens in the game (logins, trades,
+chat, staff commands) for programs of your own to read. That is personal data: keep it as
+short a time as you can. `goscape.packetCapture.enabled=true` adds every packet of every
+player. Nothing is sent anywhere by default, and a collector or broker that is away costs
+records and never the game's time.
+
 ### Security defaults
 
 Pods run as uid `65532` with a read-only root filesystem and all capabilities
