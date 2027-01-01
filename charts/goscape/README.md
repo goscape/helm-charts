@@ -47,6 +47,8 @@ beside it, in a Deployment of its own.
 
 ## Install
 
+Kubernetes 1.27 or newer, and Helm 3 or newer.
+
 Single binary (everything in one pod):
 
 ```bash
@@ -671,4 +673,5 @@ Run the in-cluster connectivity test against a deployed release (requires a live
 helm test <release>
 ```
 
-For a cluster-free render/lint smoke check of all three example values files, use `make test` and `make lint` from the repo root. `make test` also runs `test-account`, `test-website`, `test-developer`, `test-client`, `test-routes` and one target for each API, which render the variants with them and assert that each of their guard rails fires.
+What is tried without a cluster, before a release, is in the
+[repository's README](https://github.com/goscape/helm-charts#changing-a-chart).

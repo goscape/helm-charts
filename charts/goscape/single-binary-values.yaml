@@ -10,9 +10,6 @@ singleBinary:
     requests:
       cpu: 500m
       memory: 512Mi
-  extraEnv:
-    - name: GOMEMLIMIT
-      value: "900MiB"
 
 persistence:
   enabled: true

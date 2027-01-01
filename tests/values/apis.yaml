@@ -1,0 +1,27 @@
+# The developer portal and all APIs, with routes that differ from one another.
+image: {tag: rev291-v0.1.1}
+deploymentMode: Management
+goscape:
+  account: {enabled: true, publicUrl: "https://account.example.test", cookieDomain: example.test}
+  developer:
+    enabled: true
+    publicUrl: https://developers.example.test
+    apis:
+      hiscores: {url: "https://api.example.test", approval: automatic, perMinute: 600}
+      feed: {url: "https://feed.example.test"}
+      playerdata: {url: "https://players.example.test"}
+  hiscore: {corsOrigins: ["*"]}
+  feed: {enabled: true, webhooks: true}
+  playerdata: {enabled: true}
+gateway:
+  parentRefs: [{name: public, namespace: gateways}]
+  routes:
+    developer: {enabled: true}
+    hiscore:
+      enabled: true
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier: {set: [{name: X-Example, value: "1"}]}
+    feed: {enabled: true, annotations: {example.test/note: a stream}}
+    playerdata: {enabled: true, parentRefs: [{name: inner, namespace: gateways}], hostnames: [a.example.test, b.example.test]}
+networkPolicy: {enabled: true}

@@ -1,0 +1,556 @@
+---
+# Source: goscape/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: goscape-test
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: goscape
+      app.kubernetes.io/instance: goscape-test
+  policyTypes:
+    - Ingress
+  # Probe traffic needs no rule below. The kubelet reaches /healthz and /readyz
+  # on the admin container port from the node this pod runs on, and Kubernetes
+  # documents that as outside the policy's reach: "traffic to and from the node
+  # where a Pod is running is always allowed, regardless of the IP address of
+  # the Pod or the node", and Pods have no "ability to block access from their
+  # resident node"
+  # (kubernetes.io/docs/concepts/services-networking/network-policies/).
+  # Keeping the admin port off this list is therefore the deliberate posture,
+  # not an omission: /readyz names the modules this pod runs and the state of
+  # each, so no other pod should be able to reach it. A CNI that enforces
+  # policy on probe traffic regardless would need a rule via extraManifests.
+  ingress:
+    # Allow gRPC only from goscape world/single-binary pods in this namespace
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: goscape
+      ports:
+        - port: 2004
+          protocol: TCP
+        - port: 2005
+          protocol: TCP
+    # Hiscores API, for anybody. It has limits of its own.
+    - ports:
+        - port: 8082
+          protocol: TCP
+    # Account portal. Browser-facing like the ondemand port, so it is open.
+    # The login service reaches its gRPC port from inside this same pod, which
+    # needs no rule.
+    - ports:
+        - port: 8081
+          protocol: TCP
+    # Developer portal, likewise.
+    - ports:
+        - port: 8085
+          protocol: TCP
+    # Event feed, for other people's software. It asks for a token itself.
+    - ports:
+        - port: 8086
+          protocol: TCP
+    # Player data API, for software that players let see something of theirs.
+    - ports:
+        - port: 8087
+          protocol: TCP
+---
+# Source: goscape/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: goscape-test
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+automountServiceAccountToken: false
+---
+# Source: goscape/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: goscape-test
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+data:
+  config.yaml: |
+    account:
+      character_limit: 5
+      enable: true
+      friends_server_addresses:
+      - 127.0.0.1:2005
+      gate:
+        providers:
+        - email
+        - discord
+      grpc_listen_address: 0.0.0.0
+      grpc_listen_port: 2006
+      http_listen_address: 0.0.0.0
+      http_listen_port: 8081
+      providers:
+        discord:
+          client_id: ""
+      public_url: https://account.example.test
+      session:
+        cookie_domain: example.test
+      smtp:
+        from: ""
+        host: ""
+        port: 587
+        username: ""
+      two_factor:
+        admin_required: false
+      website:
+        origins:
+        - https://developers.example.test
+    admin:
+      listen: :8083
+    database:
+      backend: sqlite
+      sqlite:
+        dsn: /var/lib/goscape/goscape.db
+    developer:
+      apis:
+        feed:
+          approval: review
+          per_minute: 60
+          url: https://feed.example.test
+        hiscores:
+          approval: automatic
+          per_minute: 600
+          url: https://api.example.test
+        playerdata:
+          per_minute: 120
+          url: https://players.example.test
+      enable: true
+      http_listen_address: 0.0.0.0
+      http_listen_network: tcp
+      http_listen_port: 8085
+      portal:
+        internal_url: http://127.0.0.1:8081
+        url: https://account.example.test
+      public_url: https://developers.example.test
+      title: goscape developers
+    feed:
+      enable: true
+      http_listen_address: 0.0.0.0
+      http_listen_network: tcp
+      http_listen_port: 8086
+      webhooks:
+        enable: true
+    friends:
+      enable: true
+      grpc_listen_address: 0.0.0.0
+      grpc_listen_port: 2005
+      profile: main
+    hiscore:
+      cors_origins:
+      - '*'
+      enable: true
+      http_listen_address: 0.0.0.0
+      http_listen_network: tcp
+      http_listen_port: 8082
+      profile: main
+    log_format: json
+    log_level: info
+    login:
+      enable: true
+      grpc_listen_address: 0.0.0.0
+      grpc_listen_port: 2004
+      node_profile: main
+      save_path: /var/lib/goscape/players
+    ondemand:
+      cache_path: /usr/share/goscape/pack
+      enable: false
+      http_listen_address: 0.0.0.0
+      http_listen_network: tcp
+      http_listen_port: 8080
+      node_debug: false
+      node_id: 10
+      node_members: true
+      node_port: 43594
+    playerdata:
+      enable: true
+      http_listen_address: 0.0.0.0
+      http_listen_network: tcp
+      http_listen_port: 8087
+      profile: main
+    shutdown_delay: 0s
+    target: all
+    world:
+      cache_path: /usr/share/goscape/pack
+      enable: false
+      node_debug: false
+      node_id: 10
+      node_members: true
+      node_production: true
+      node_profile: main
+      shutdown_save_timeout: 1m
+      tcp_listen_address: 0.0.0.0
+      tcp_listen_network: tcp
+      tcp_listen_port: 43594
+---
+# Source: goscape/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: goscape-test
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+  ports:
+    - name: login-grpc
+      port: 2004
+      targetPort: login-grpc
+      protocol: TCP
+    - name: friends-grpc
+      port: 2005
+      targetPort: friends-grpc
+      protocol: TCP
+    - name: hiscore-http
+      port: 8082
+      targetPort: hiscore-http
+      protocol: TCP
+    - name: account-http
+      port: 8081
+      targetPort: account-http
+      protocol: TCP
+    - name: developer-http
+      port: 8085
+      targetPort: developer-http
+      protocol: TCP
+    - name: feed-http
+      port: 8086
+      targetPort: feed-http
+      protocol: TCP
+    - name: playerdata-http
+      port: 8087
+      targetPort: playerdata-http
+      protocol: TCP
+---
+# Source: goscape/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: goscape-test-headless
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+  ports:
+    - name: login-grpc
+      port: 2004
+      targetPort: login-grpc
+      protocol: TCP
+    - name: friends-grpc
+      port: 2005
+      targetPort: friends-grpc
+      protocol: TCP
+---
+# Source: goscape/templates/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: goscape-test
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+spec:
+  replicas: 1
+  serviceName: goscape-test-headless
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: goscape
+      app.kubernetes.io/instance: goscape-test
+  template:
+    metadata:
+      annotations:
+        checksum/config: HASH
+      labels:
+        app.kubernetes.io/name: goscape
+        app.kubernetes.io/instance: goscape-test
+    spec:
+      serviceAccountName: goscape-test
+      # Also set at pod level, not just on the ServiceAccount: with
+      # serviceAccount.create=false the chart does not own the SA object, so the
+      # pod-level field is the only thing that keeps the token unmounted.
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: goscape
+          image: ghcr.io/goscape/goscape:rev291-v0.1.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--config.file=/etc/goscape/config.yaml"
+            - "--config.expand-env=true"
+          env:
+            - name: GOMEMLIMIT
+              value: "1843MiB"
+          ports:
+            - name: login-grpc
+              containerPort: 2004
+            - name: friends-grpc
+              containerPort: 2005
+            - name: hiscore-http
+              containerPort: 8082
+            - name: account-http
+              containerPort: 8081
+            - name: account-grpc
+              containerPort: 2006
+            - name: developer-http
+              containerPort: 8085
+            - name: feed-http
+              containerPort: 8086
+            - name: playerdata-http
+              containerPort: 8087
+            - name: admin
+              containerPort: 8083
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: admin
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: admin
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: admin
+            periodSeconds: 30
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/goscape
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /var/lib/goscape
+      volumes:
+        - name: config
+          configMap:
+            name: goscape-test
+        - name: tmp
+          emptyDir: {}
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+---
+# Source: goscape/templates/httproutes.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: goscape-test-developer
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateways
+  hostnames:
+    - developers.example.test
+  rules:
+    - backendRefs:
+        - name: goscape-test
+          port: 8085
+---
+# Source: goscape/templates/httproutes.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: goscape-test-feed
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+  annotations:
+    example.test/note: a stream
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateways
+  hostnames:
+    - feed.example.test
+  rules:
+    - backendRefs:
+        - name: goscape-test
+          port: 8086
+      # An answer may take as long as it takes. Without this some gateways cut it
+      # off, Envoy after 15 seconds.
+      timeouts:
+        request: 0s
+---
+# Source: goscape/templates/httproutes.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: goscape-test-hiscore
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateways
+  hostnames:
+    - api.example.test
+  rules:
+    - backendRefs:
+        - name: goscape-test
+          port: 8082
+      filters:
+        - responseHeaderModifier:
+            set:
+            - name: X-Example
+              value: "1"
+          type: ResponseHeaderModifier
+---
+# Source: goscape/templates/httproutes.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: goscape-test-playerdata
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+spec:
+  parentRefs:
+    - name: inner
+      namespace: gateways
+  hostnames:
+    - a.example.test
+    - b.example.test
+  rules:
+    - backendRefs:
+        - name: goscape-test
+          port: 8087
+---
+# Source: goscape/templates/tests/test-connection.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: goscape-test-test-connection
+  labels:
+    helm.sh/chart: goscape-VERSION
+    app.kubernetes.io/name: goscape
+    app.kubernetes.io/instance: goscape-test
+    app.kubernetes.io/version: "rev291-v0.1.1"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: management
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  # What a namespace of the Pod Security level "restricted" asks for.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test
+      image: busybox:VERSION
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          host="goscape-test"
+          echo "checking login gRPC"; nc -z -w5 "$host" 2004
+          echo "checking friends gRPC"; nc -z -w5 "$host" 2005
+          echo OK

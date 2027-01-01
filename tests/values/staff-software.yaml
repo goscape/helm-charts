@@ -1,0 +1,12 @@
+# The service for staff software, which runs in another namespace.
+image: {tag: rev291-v0.1.1}
+deploymentMode: Management
+goscape:
+  internalGrpc: {existingSecret: goscape-internal, secretKey: shared}
+  account:
+    enabled: true
+    publicUrl: https://account.example.test
+    staffService:
+      existingSecret: goscape-staff
+      from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: staff}}}]
+networkPolicy: {enabled: true}

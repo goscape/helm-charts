@@ -1,0 +1,10 @@
+# PostgreSQL with a certificate, and no password.
+image: {tag: rev274-v0.1.1}
+deploymentMode: Management
+goscape:
+  database:
+    backend: postgres
+    postgres:
+      host: db.example.test
+      sslmode: verify-full
+      tls: {caConfigMap: db-ca, clientSecret: db-client}

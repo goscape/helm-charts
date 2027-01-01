@@ -1,0 +1,26 @@
+# Names, images and a ServiceAccount of one's own, no volume, and objects beside it.
+nameOverride: game
+fullnameOverride: our-game
+image:
+  registry: ""
+  repository: registry.example.test/goscape
+  digest: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  pullPolicy: Always
+  pullSecrets: [{name: registry}]
+serviceAccount: {create: false, name: ours}
+client:
+  enabled: true
+  replicas: 2
+  image: {tag: rev291-v1.1.0, pullSecrets: [{name: registry}]}
+persistence: {enabled: false}
+service: {type: NodePort}
+gameService: {enabled: true, type: NodePort, externalTrafficPolicy: Cluster, loadBalancerClass: not/used}
+extraManifests:
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata: {name: as-it-is}
+    data: {a: "{{ .Release.Name }}"}
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata: {name: "{{ .Release.Name }}-made"}

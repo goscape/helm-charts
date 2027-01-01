@@ -26,6 +26,8 @@ jobs:
           fetch-depth: 0 # the tags, for the check of the version
       - name: Lint and render
         run: make
+      - name: Kubernetes takes what the chart writes
+        run: make test-kubernetes
       - name: A changed chart has a new version
         run: make check-version
 

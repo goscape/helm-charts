@@ -39,22 +39,9 @@ config() {
 	names+=("$name")
 }
 names=()
-world=(--set goscape.loginServerAddress=mgmt:2004 --set goscape.friendsServerAddress=mgmt:2005)
-config default
-config single-binary -f $chart/single-binary-values.yaml
-config management -f $chart/management-values.yaml
-config world -f $chart/world-values.yaml "${world[@]}"
-config world-secrets -f $chart/world-values.yaml "${world[@]}" \
-	--set goscape.internalGrpc.existingSecret=s --set goscape.loginRsaKey.existingSecret=s
-config everything -f tests/everything-values.yaml
-config everything-postgres -f tests/everything-values.yaml --set deploymentMode=Management --set client.enabled=false \
-	--set goscape.loginRsaKey.existingSecret= \
-	--set goscape.database.backend=postgres --set goscape.database.postgres.host=db \
-	--set goscape.database.postgres.existingSecret=s
-config certificates -f $chart/management-values.yaml \
-	--set goscape.database.backend=postgres --set goscape.database.postgres.host=db \
-	--set goscape.database.postgres.sslmode=verify-full --set goscape.database.postgres.tls.caConfigMap=ca \
-	--set goscape.database.postgres.tls.clientSecret=s
+for values in tests/values/*.yaml; do
+	config "$(basename "$values" .yaml)" -f "$values"
+done
 chmod -R a+rX "$work"
 
 bad=0

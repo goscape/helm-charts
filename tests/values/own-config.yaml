@@ -1,0 +1,19 @@
+# Settings of the server that the chart has no value for, a secret among them.
+image: {tag: rev291-v0.1.1}
+goscape:
+  logLevel: debug
+  logFormat: text
+  cachePath: /pack
+  dataPath: /data
+  ports: {ondemandHTTP: 8888, worldTCP: 40000}
+  extraConfig:
+    world: {node_ratelimit_address_login: 0}
+    account: {smtp: {password: "${GOSCAPE_MAIL}"}}
+singleBinary:
+  podAnnotations: {example.test/note: pod}
+  podLabels: {example.test/kind: pod}
+  livenessProbe: {enabled: false}
+  extraEnv:
+    - name: GOSCAPE_MAIL
+      valueFrom: {secretKeyRef: {name: mail, key: password}}
+admin: {pprof: true, port: 9000}

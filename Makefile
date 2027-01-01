@@ -8,7 +8,7 @@ SHELL := /usr/bin/env bash -o pipefail
 CHART := charts/goscape
 
 .DEFAULT_GOAL := all
-.PHONY: all help lint test test-schema test-refused test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-memory test-stopping test-images test-install check-version check-workflows
+.PHONY: all help lint test test-schema test-refused snapshots test-snapshots test-kubernetes test-admin-pprof test-production test-networkpolicy test-internal-grpc test-account test-website test-developer test-routes test-feed test-playerdata test-client test-postgres test-memory test-stopping test-images test-install check-version check-workflows
 
 all: lint test check-workflows
 
@@ -26,7 +26,7 @@ lint: ## lint the helm chart against each example values file
 		--set goscape.account.publicUrl=https://portal.example.test \
 		--set goscape.account.existingSecret=goscape-account
 
-test: test-schema test-refused ## render the chart for each example values file (cluster-free smoke)
+test: test-schema test-refused test-snapshots ## render the chart for each example values file (cluster-free smoke)
 	helm template goscape-test $(CHART) -f $(CHART)/single-binary-values.yaml >/dev/null
 	helm template goscape-test $(CHART) -f $(CHART)/management-values.yaml >/dev/null
 	helm template goscape-test $(CHART) -f $(CHART)/world-values.yaml \
@@ -54,6 +54,22 @@ test-schema: ## the schema and values.yaml have the same values, and the schema 
 
 test-refused: ## values that cannot work are refused, each with the right reason
 	@tests/refused.sh
+
+test-snapshots: ## the chart writes what it wrote, for a dozen sets of values (tests/values)
+	@tests/snapshots.sh
+
+snapshots: ## write tests/snapshots anew, after a change that is meant
+	@tests/snapshots.sh --update
+
+# Helm does not know what Kubernetes takes. Needs Go and the network, where the schemas
+# of Kubernetes and of the Gateway API are.
+KUBECONFORM     ?= go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+GATEWAY_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/30883252474b5f2f5eba6a187d7bdc40da0678da
+KUBERNETES      ?= 1.27.0 1.35.0
+test-kubernetes: ## what the chart writes is what Kubernetes takes, in the oldest and the newest version
+	@set -e; for v in $(KUBERNETES); do echo "Kubernetes $$v"; $(KUBECONFORM) -strict -summary -kubernetes-version $$v \
+		-schema-location default -schema-location '$(GATEWAY_SCHEMAS)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+		tests/snapshots; done
 
 # The profiler shows what the process holds in memory, so it is opt-in: a
 # default render must not turn it on, the value must reach the config when it

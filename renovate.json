@@ -54,6 +54,18 @@
         "image: (?<depName>busybox):(?<currentValue>[0-9.]+)"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "What checks the chart against Kubernetes",
+      "managerFilePatterns": [
+        "/^Makefile$/"
+      ],
+      "matchStrings": [
+        "github\\.com/yannh/kubeconform/cmd/kubeconform@(?<currentValue>v[0-9.]+)"
+      ],
+      "depNameTemplate": "yannh/kubeconform",
+      "datasourceTemplate": "github-releases"
     }
   ],
   "packageRules": [

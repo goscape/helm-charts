@@ -1,0 +1,6 @@
+# One of several worlds.
+image: {tag: rev225-v0.1.1}
+deploymentMode: World
+goscape:
+  loginServerAddress: goscape-mgmt:2004
+  friendsServerAddress: goscape-mgmt:2005

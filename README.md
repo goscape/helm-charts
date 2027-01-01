@@ -15,9 +15,11 @@ The documentation of the server itself is at <https://goscape.github.io/goscape/
 ## Changing a chart
 
 ```bash
-make                # lint, and render the chart every way it promises to work
-make test-images    # every published server accepts the config the chart writes (Docker)
-make test-install   # install it in a cluster made for this, and deleted again (kind)
+make                 # lint, and render the chart every way it promises to work
+make snapshots       # after a change that is meant: write anew what the tests compare with
+make test-kubernetes # what the chart writes is what Kubernetes takes (Go, the network)
+make test-images     # every published server accepts the config the chart writes (Docker)
+make test-install    # install it in a cluster made for this, and deleted again (kind)
 ```
 
 A change to a chart takes a higher `version` in its `Chart.yaml`: that is what releases
