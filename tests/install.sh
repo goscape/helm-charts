@@ -68,10 +68,10 @@ expect() {
 }
 # saves: the save files on the volume. The server's image has no shell to ask.
 saves() {
-	kubectl run look --image=busybox:1.36 --restart=Never --overrides='{"spec": {
+	kubectl run look --image=busybox:1.38 --restart=Never --overrides='{"spec": {
 		"securityContext": {"runAsNonRoot": true, "runAsUser": 65532, "runAsGroup": 65532, "seccompProfile": {"type": "RuntimeDefault"}},
 		"volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-goscape-0"}}],
-		"containers": [{"name": "look", "image": "busybox:1.36", "command": ["find", "/data", "-name", "*.sav", "-size", "+0"],
+		"containers": [{"name": "look", "image": "busybox:1.38", "command": ["find", "/data", "-name", "*.sav", "-size", "+0"],
 			"volumeMounts": [{"name": "data", "mountPath": "/data"}],
 			"securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]}}' >/dev/null
 	kubectl wait pod/look --for=jsonpath='{.status.phase}'=Succeeded --timeout 2m >/dev/null

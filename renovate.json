@@ -46,12 +46,13 @@
     },
     {
       "customType": "regex",
-      "description": "The image that `helm test` runs",
+      "description": "The image that `helm test` and the install test run",
       "managerFilePatterns": [
-        "/^charts/goscape/templates/tests/.+\\.yaml$/"
+        "/^charts/goscape/templates/tests/.+\\.yaml$/",
+        "/^tests/install\\.sh$/"
       ],
       "matchStrings": [
-        "image: (?<depName>busybox):(?<currentValue>[0-9.]+)"
+        "(?<depName>busybox):(?<currentValue>[0-9.]+)"
       ],
       "datasourceTemplate": "docker"
     },
