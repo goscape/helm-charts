@@ -12,6 +12,10 @@ helm search repo goscape
 
 The documentation of the server itself is at <https://goscape.github.io/goscape/>.
 
+The admin portal, [goscape-admin](https://github.com/goscape/goscape-admin), has no chart
+yet. What it needs of the server is in
+[the chart's README](charts/goscape/README.md#the-admin-portal).
+
 ## Changing a chart
 
 ```bash

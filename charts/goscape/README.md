@@ -369,6 +369,53 @@ goscape:
 
 What it is asked is in goscape's `proto/staff/staff.proto`.
 
+#### The admin portal
+
+[goscape-admin](https://github.com/goscape/goscape-admin) is such software, ready made: a
+website for the people who run the server. It asks by that port, and its users sign in
+with their goscape account. So it needs the service and a client of the portal's logins:
+
+```bash
+openssl genrsa -out signing-key.pem 2048
+kubectl create secret generic goscape-internal --from-literal=token="$(openssl rand -hex 32)"
+kubectl create secret generic goscape-staff --from-literal=token="$(openssl rand -hex 32)"
+kubectl create secret generic goscape-oidc \
+  --from-file=signing-key.pem \
+  --from-literal=client-goscape-admin="$(openssl rand -hex 32)"
+```
+
+```yaml
+goscape:
+  internalGrpc:
+    existingSecret: goscape-internal
+  account:
+    enabled: true
+    publicUrl: https://account.example.com
+    staffService:
+      existingSecret: goscape-staff
+      from:                              # where goscape-admin runs
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: goscape-admin
+    oidc:
+      existingSecret: goscape-oidc
+      clients:
+        - id: goscape-admin
+          name: Staff portal
+          redirectUris: ["https://staff.example.com/login/goscape/callback"]
+```
+
+goscape-admin itself is not part of this chart. In its configuration,
+`staffportal.game.address` is this release's Service with port 2006
+(`goscape.game:2006` for a release `goscape` in the namespace `game`),
+`staffportal.game.staff_token` the key in `goscape-staff`, and under
+`staffportal.auth.goscape` are `publicUrl` as the `issuer` and `client-goscape-admin` as
+the `client_secret`. It asks the portal by `publicUrl` too, so its pod has to reach that.
+
+For its analysis (alerts, recorded sessions) the server also has to send
+[records](#metrics-traces-and-records). The whole of it is in
+[goscape's documentation](https://goscape.github.io/goscape/latest/admin/admin-portal/).
+
 ### Game website
 
 `goscape.website.enabled=true` adds the game's website to a `SingleBinary` or

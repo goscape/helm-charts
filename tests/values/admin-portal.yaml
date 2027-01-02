@@ -1,0 +1,27 @@
+# The README's "The admin portal", to the letter, with the records for its analysis: one
+# pod whose portal a program in another namespace asks and logs people in with.
+image: {tag: rev291-v0.2.0}
+networkPolicy: {enabled: true}
+goscape:
+  internalGrpc:
+    existingSecret: goscape-internal
+  account:
+    enabled: true
+    publicUrl: https://account.example.com
+    staffService:
+      existingSecret: goscape-staff
+      from:                              # where goscape-admin runs
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: goscape-admin
+    oidc:
+      existingSecret: goscape-oidc
+      clients:
+        - id: goscape-admin
+          name: Staff portal
+          redirectUris: ["https://staff.example.com/login/goscape/callback"]
+  telemetry:
+    enabled: true
+    otlp: {endpoint: "otel-collector.monitoring:4317"}
+    kafka: {brokers: ["redpanda.data:9092"]}
+  packetCapture: {enabled: true}
