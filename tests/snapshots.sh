@@ -3,7 +3,8 @@
 #
 # tests/values has sets of values, and tests/snapshots what the chart makes of each. A
 # change of a template shows there, in the change that is looked at, and one that nobody
-# meant fails here. Each set names its images, so that new ones change nothing.
+# meant fails here. Each set names its images, so that new ones change nothing. Helm 4
+# ends each file with an empty line and Helm 3 does not: those are left out.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,7 +13,8 @@ trap 'rm -rf "$work"' EXIT
 for values in tests/values/*.yaml; do
 	# What changes with every release, or follows from the rest of the file.
 	helm template goscape-test charts/goscape --namespace game -f "$values" |
-		sed -E 's#(helm.sh/chart: goscape)-.*#\1-VERSION#; s#(checksum/[a-z]+:) .*#\1 HASH#; s#(image: busybox):.*#\1:VERSION#' \
+		sed -E 's#(helm.sh/chart: goscape)-.*#\1-VERSION#; s#(checksum/[a-z]+:) .*#\1 HASH#; s#(image: busybox):.*#\1:VERSION#' |
+		awk '/^$/ {empty++; next} !/^---$/ {while (empty-- > 0) print ""} {empty = 0; print}' \
 			>"$work/$(basename "$values")"
 done
 if [ "${1:-}" = --update ]; then
