@@ -95,7 +95,10 @@ kill "$forward"
 
 echo "== an upgrade"
 backup=(--set backup.enabled=true --set backup.persistence.size=100Mi)
-helm upgrade goscape "$chart" "${small[@]}" --set client.enabled=true --set goscape.logLevel=debug "${backup[@]}" --wait --timeout 5m >/dev/null
+# Without --wait: nothing uses the backups' volume before the first backup, and storage
+# like kind's makes a volume when it is used. The upgrades after it do wait.
+helm upgrade goscape "$chart" "${small[@]}" --set client.enabled=true --set goscape.logLevel=debug "${backup[@]}" >/dev/null
+kubectl rollout status statefulset/goscape --timeout 5m >/dev/null
 helm test goscape >/dev/null
 
 # As the README says to do it. What is restored has to be there after something else was.
@@ -131,7 +134,7 @@ kill "$forward"
 echo "== a Secret that changes"
 secret() { kubectl create secret generic goscape-internal --from-literal=token="$(openssl rand -hex 32)" --dry-run=client -o yaml | kubectl apply -f - >/dev/null; }
 pod() { kubectl get pod goscape-0 -o jsonpath='{.metadata.uid}'; }
-upgrade() { helm upgrade goscape "$chart" "${small[@]}" --set client.enabled=true --set goscape.internalGrpc.existingSecret=goscape-internal --wait --timeout 5m >/dev/null; }
+upgrade() { helm upgrade goscape "$chart" "${small[@]}" "${backup[@]}" --set client.enabled=true --set goscape.internalGrpc.existingSecret=goscape-internal --wait --timeout 5m >/dev/null; }
 secret
 upgrade
 first=$(pod)

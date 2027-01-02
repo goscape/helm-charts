@@ -575,6 +575,11 @@ is a folder that is called by its time. Copy them out of the cluster from time t
 well. A release in the `World` mode has nothing to back up; switch this on in the
 `Management` release.
 
+Storage that makes a volume only when something uses it (`volumeBindingMode:
+WaitForFirstConsumer`) makes this one at the first backup. Until then the claim is
+`Pending`, and `helm upgrade --wait` would wait for it in vain: switch backups on without
+`--wait`, and make the first copy yourself.
+
 Make a copy right now, for example before an upgrade, and see what it is called:
 
 ```bash
